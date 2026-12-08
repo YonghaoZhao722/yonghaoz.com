@@ -1,13 +1,19 @@
-// Day/night theme toggle.
+// Day/night theme switch (liquid-glass slider).
 // - No stored choice: follow the system (live).
-// - Click: switch to the opposite of the theme currently shown and store it,
-//   unless that equals the current system theme, in which case the stored key
-//   is cleared and the page follows the system again.
-// Also handles cross-tab sync and the theme-color meta for manual choices.
+// - Click / tap / Space / Enter on the switch: switch to the opposite of the
+//   theme currently shown and store it, unless that equals the current system
+//   theme, in which case the stored key is cleared and the page follows the
+//   system again.
+// - A click animates the change with the View Transitions API, a 200ms
+//   cross-fade (same as toolome.bio: --dur-base 200ms, --ease-std
+//   cubic-bezier(.2, 0, 0, 1)). Initial load, live OS changes and cross-tab
+//   sync switch instantly. prefers-reduced-motion: instant.
+// Also handles the theme-color meta for manual choices.
 (function () {
   var k = 'yonghaoz-theme'
   var root = document.documentElement
   var mq = window.matchMedia('(prefers-color-scheme: dark)')
+  var rm = window.matchMedia('(prefers-reduced-motion: reduce)')
   var colors = { light: '#f7f7f4', dark: '#1c1b19' }
 
   function stored() {
@@ -43,11 +49,10 @@
       }
       active.setAttribute('content', colors[theme])
     }
-    var target = theme === 'dark' ? 'light' : 'dark'
     var btns = document.querySelectorAll('.theme-toggle')
     for (var j = 0; j < btns.length; j++) {
-      btns[j].setAttribute('aria-label', 'Switch to ' + target + ' theme')
-      btns[j].setAttribute('title', 'Switch to ' + target + ' theme')
+      btns[j].setAttribute('aria-checked', theme === 'dark' ? 'true' : 'false')
+      btns[j].setAttribute('data-synced', '')
     }
   }
 
@@ -61,11 +66,58 @@
     apply()
   }
 
+  var token = 0
+
+  function unlock(t) {
+    if (t !== token) return
+    root.classList.remove('theme-switching')
+    root.removeAttribute('data-switch-hold')
+  }
+
+  // Toolome-style cross-fade for user-initiated switches only. While the
+  // snapshots cross-fade the live switch is hidden, so the thumb is held at its
+  // old position and slides (spring ease) once the cross-fade has finished.
+  function toggleAnimated() {
+    if (rm.matches || typeof document.startViewTransition !== 'function') {
+      toggle()
+      return
+    }
+    var t = ++token
+    root.classList.add('theme-switching')
+    root.setAttribute('data-switch-hold', root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light')
+    try {
+      var vt = document.startViewTransition(toggle)
+      var done = function () { unlock(t) }
+      if (vt.finished) vt.finished.then(done, done)
+      else requestAnimationFrame(done)
+      setTimeout(done, 1500)
+    } catch {
+      token++
+      root.classList.remove('theme-switching')
+      root.removeAttribute('data-switch-hold')
+      toggle()
+    }
+  }
+
   document.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('.theme-toggle') : null
     if (!btn) return
-    toggle()
+    toggleAnimated()
   })
+
+  // React may mount the switch after DOMContentLoaded (hash routes): sync it.
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      var b = document.querySelector('.theme-toggle:not([data-synced])')
+      if (!b) return
+      var dark = root.getAttribute('data-theme') === 'dark'
+      var all = document.querySelectorAll('.theme-toggle')
+      for (var j = 0; j < all.length; j++) {
+        all[j].setAttribute('data-synced', '')
+        all[j].setAttribute('aria-checked', dark ? 'true' : 'false')
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true })
+  }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply)
   else apply()

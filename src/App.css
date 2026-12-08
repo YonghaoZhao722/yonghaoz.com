@@ -1542,89 +1542,192 @@ html[data-theme="dark"] .timeline-logo {
   }
 }
 
-/* Theme toggle: a small glass circle fixed in the top-right corner. It lives
+/* Theme switch: a liquid-glass slider fixed in the top-right corner. It lives
    outside .top-nav because the nav's transform would trap position: fixed.
-   Day/night button: shows the icon of the theme a click will switch to. */
+   Pill track with a sun (left) and a moon (right); a frosted glass thumb
+   slides to the side of the theme currently shown. Same glass language as
+   the nav pill (backdrop blur + saturate, inset rim, soft shadow). */
 .theme-toggle-slot {
   display: contents;
 }
 
-.theme-toggle {
+.theme-switch {
+  --sw-w: 68px;
+  --sw-h: 36px;
+  --sw-pad: 3px;
+  --sw-thumb: calc(var(--sw-h) - 2 * var(--sw-pad) - 2px);
   position: fixed;
-  top: 17px;
+  top: 19px;
   right: max(24px, env(safe-area-inset-right));
   z-index: 101;
-  width: 40px;
-  height: 40px;
+  box-sizing: border-box;
+  width: var(--sw-w);
+  height: var(--sw-h);
   padding: 0;
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   align-items: center;
-  justify-content: center;
   border-radius: 999px;
   border: 1px solid var(--chip-border);
   background: var(--nav-glass-bg);
+  box-shadow:
+    0 4px 20px rgba(35, 34, 28, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 1px rgba(35, 34, 28, 0.05);
   color: var(--text-secondary);
   cursor: pointer;
-  backdrop-filter: blur(12px) saturate(120%);
-  -webkit-backdrop-filter: blur(12px) saturate(120%);
-  transition: color 0.2s ease, background-color 0.2s ease;
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  -webkit-tap-highlight-color: transparent;
 }
 
-.theme-toggle:hover {
-  color: var(--text-primary);
-}
-
-.theme-toggle:focus-visible {
+.theme-switch:focus-visible {
   outline: 2px solid var(--text-secondary);
   outline-offset: 3px;
 }
 
-.theme-toggle svg {
-  width: 18px;
-  height: 18px;
+.theme-switch__icon {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
+  opacity: 0.55;
+  transition: opacity 200ms cubic-bezier(0.2, 0, 0, 1), color 200ms cubic-bezier(0.2, 0, 0, 1);
+  pointer-events: none;
 }
 
-.theme-toggle .theme-icon {
-  display: none;
+/* The icon on the thumb's side is the active one. */
+.theme-switch__icon--sun {
+  opacity: 1;
+  color: var(--text-primary);
 }
 
-/* Light shown -> moon (switch to dark). */
-.theme-toggle .theme-icon--moon {
-  display: block;
+html[data-theme="dark"] .theme-switch__icon--sun {
+  opacity: 0.55;
+  color: var(--text-secondary);
 }
 
-html[data-theme="dark"] .theme-toggle .theme-icon--moon {
-  display: none;
-}
-
-html[data-theme="dark"] .theme-toggle .theme-icon--sun {
-  display: block;
+html[data-theme="dark"] .theme-switch__icon--moon {
+  opacity: 1;
+  color: var(--text-primary);
 }
 
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .theme-toggle .theme-icon--moon {
-    display: none;
+  html:not([data-theme="light"]) .theme-switch__icon--sun {
+    opacity: 0.55;
+    color: var(--text-secondary);
   }
 
-  html:not([data-theme="light"]) .theme-toggle .theme-icon--sun {
-    display: block;
+  html:not([data-theme="light"]) .theme-switch__icon--moon {
+    opacity: 1;
+    color: var(--text-primary);
   }
 }
 
-/* Narrow screens: keep the toggle top-right, level with the nav pill. The
-   pill is re-centred in the space left of the toggle (see --nav-shift) so the
-   two never overlap, even at 320px. */
+/* Frosted glass thumb. */
+.theme-switch__thumb {
+  position: absolute;
+  z-index: 0;
+  top: var(--sw-pad);
+  left: var(--sw-pad);
+  width: var(--sw-thumb);
+  height: var(--sw-thumb);
+  border-radius: 999px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.45) 55%, rgba(255, 255, 255, 0.6));
+  box-shadow:
+    0 1px 2px rgba(35, 34, 28, 0.14),
+    0 3px 10px rgba(35, 34, 28, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+    inset 0 -1px 1px rgba(35, 34, 28, 0.06);
+  backdrop-filter: blur(8px) saturate(160%);
+  -webkit-backdrop-filter: blur(8px) saturate(160%);
+  transform: translateX(0);
+  transition: transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  pointer-events: none;
+}
+
+html[data-theme="dark"] .theme-switch__thumb {
+  transform: translateX(calc(var(--sw-w) - var(--sw-thumb) - 2 * var(--sw-pad) - 2px));
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .theme-switch__thumb {
+    transform: translateX(calc(var(--sw-w) - var(--sw-thumb) - 2 * var(--sw-pad) - 2px));
+  }
+}
+
+html[data-theme="dark"] .theme-switch {
+  box-shadow:
+    0 4px 20px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.25);
+}
+
+html[data-theme="dark"] .theme-switch__thumb {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1) 55%, rgba(255, 255, 255, 0.16));
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 3px 10px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .theme-switch {
+    box-shadow:
+      0 4px 20px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.25);
+  }
+
+  html:not([data-theme="light"]) .theme-switch__thumb {
+    background:
+      linear-gradient(160deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1) 55%, rgba(255, 255, 255, 0.16));
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.35),
+      0 3px 10px rgba(0, 0, 0, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* While a click cross-fade runs, keep the thumb at its old side; it then slides. */
+html[data-switch-hold="light"] .theme-switch__thumb {
+  transform: translateX(0) !important;
+  transition: none !important;
+}
+
+html[data-switch-hold="dark"] .theme-switch__thumb {
+  transform: translateX(calc(var(--sw-w) - var(--sw-thumb) - 2 * var(--sw-pad) - 2px)) !important;
+  transition: none !important;
+}
+
+/* Narrow screens: keep the switch top-right, level with the nav pill. The
+   switch is shrunk and the pill is re-centred in the space left of it
+   (see --nav-shift) so the two never overlap, even at 320px. */
 @media (max-width: 600px) {
-  .theme-toggle {
-    top: 15px;
+  .theme-switch {
+    --sw-w: 56px;
+    --sw-h: 32px;
+    --sw-pad: 3px;
+    top: 17px;
     right: max(8px, env(safe-area-inset-right));
-    width: 36px;
-    height: 36px;
+  }
+
+  .theme-switch__icon {
+    width: 14px;
+    height: 14px;
   }
 
   .top-nav {
@@ -1634,49 +1737,47 @@ html[data-theme="dark"] .theme-toggle .theme-icon--sun {
 
 @media (max-width: 400px) {
   .top-nav {
-    --nav-shift: 12px;
+    --nav-shift: 30px;
   }
 }
 
 @media (max-width: 340px) {
   .top-nav {
-    --nav-shift: 20px;
+    --nav-shift: 34px;
   }
 
   .top-nav a {
-    padding-inline: 7px;
+    padding-inline: 6px;
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Ambient background glow. Soft warm pools of colour (ivory, sand, a hint of
-   clay) in the page corners, adapted from the warm-neutral Toolome brand
-   palette. Sits above the body colour and below all content, under the noise
-   texture. Static: no animation.
-   --------------------------------------------------------------------------- */
-.ambient-gradient {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    radial-gradient(ellipse 75% 60% at 100% 0%, rgba(214, 160, 124, 0.42) 0%, rgba(214, 160, 124, 0) 68%),
-    radial-gradient(ellipse 70% 60% at 0% 12%, rgba(206, 190, 160, 0.55) 0%, rgba(206, 190, 160, 0) 70%),
-    radial-gradient(ellipse 85% 55% at 65% 105%, rgba(228, 206, 178, 0.6) 0%, rgba(228, 206, 178, 0) 72%);
+/* Day <-> night cross-fade on user-initiated switches, matching toolome.bio:
+   View Transitions API, 200ms, cubic-bezier(.2, 0, 0, 1). Other CSS
+   transitions/animations are frozen while the snapshot cross-fades. */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-html[data-theme="dark"] .ambient-gradient {
-  background-image:
-    radial-gradient(ellipse 75% 60% at 100% 0%, rgba(176, 100, 66, 0.34) 0%, rgba(176, 100, 66, 0) 68%),
-    radial-gradient(ellipse 70% 60% at 0% 12%, rgba(132, 112, 82, 0.32) 0%, rgba(132, 112, 82, 0) 70%),
-    radial-gradient(ellipse 85% 55% at 65% 105%, rgba(104, 86, 64, 0.34) 0%, rgba(104, 86, 64, 0) 72%);
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+  animation: none !important;
 }
 
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .ambient-gradient {
-    background-image:
-      radial-gradient(ellipse 75% 60% at 100% 0%, rgba(176, 100, 66, 0.34) 0%, rgba(176, 100, 66, 0) 68%),
-    radial-gradient(ellipse 70% 60% at 0% 12%, rgba(132, 112, 82, 0.32) 0%, rgba(132, 112, 82, 0) 70%),
-    radial-gradient(ellipse 85% 55% at 65% 105%, rgba(104, 86, 64, 0.34) 0%, rgba(104, 86, 64, 0) 72%);
+@media (prefers-reduced-motion: reduce) {
+  .theme-switch__thumb,
+  .theme-switch__icon {
+    transition: none !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
