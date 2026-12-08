@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <script>(function(){var k='yonghaoz-theme',m=null;try{m=localStorage.getItem(k)}catch(e){}var mode=(m==='light'||m==='dark')?m:'system';var dark=mode==='dark'||(mode==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',dark?'dark':'light');r.setAttribute('data-theme-mode',mode);r.style.colorScheme=dark?'dark':'light'})()</script>
+    <script>(function(){var k='yonghaoz-theme',m=null;try{m=localStorage.getItem(k)}catch(e){}var dark=(m==='light'||m==='dark')?m==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;var r=document.documentElement;r.setAttribute('data-theme',dark?'dark':'light');r.style.colorScheme=dark?'dark':'light'})()</script>
     <meta name="theme-color" content="#f7f7f4" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1c1b19" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/png" href="/avatar.png" />

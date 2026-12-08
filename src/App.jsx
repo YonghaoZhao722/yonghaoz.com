@@ -1055,6 +1055,7 @@ function App() {
 
   return (
     <>
+      <div className="ambient-gradient" aria-hidden="true" />
       <div className="noise-overlay" />
       <div className="top-nav-halo" aria-hidden="true" />
       <span className="theme-toggle-slot" dangerouslySetInnerHTML={{ __html: themeToggleHtml }} />

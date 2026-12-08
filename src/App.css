@@ -1543,7 +1543,8 @@ html[data-theme="dark"] .timeline-logo {
 }
 
 /* Theme toggle: a small glass circle fixed in the top-right corner. It lives
-   outside .top-nav because the nav's transform would trap position: fixed. */
+   outside .top-nav because the nav's transform would trap position: fixed.
+   Day/night button: shows the icon of the theme a click will switch to. */
 .theme-toggle-slot {
   display: contents;
 }
@@ -1568,19 +1569,6 @@ html[data-theme="dark"] .timeline-logo {
   -webkit-backdrop-filter: blur(12px) saturate(120%);
   transition: color 0.2s ease, background-color 0.2s ease;
 }
-/* Narrow screens: the gap right of the nav pill is too small for the toggle,
-   so park it in the bottom-right corner. */
-@media (max-width: 600px) {
-  .theme-toggle {
-    top: auto;
-    right: max(14px, env(safe-area-inset-right));
-    bottom: max(14px, env(safe-area-inset-bottom));
-    transform: none;
-    z-index: 101;
-    background: var(--chip-bg);
-    box-shadow: var(--chip-shadow);
-  }
-}
 
 .theme-toggle:hover {
   color: var(--text-primary);
@@ -1601,22 +1589,94 @@ html[data-theme="dark"] .timeline-logo {
   stroke-linejoin: round;
 }
 
-/* Icons follow the stored mode (system / light / dark), not the resolved theme,
-   so the no-JS state (system) shows the monitor icon. */
 .theme-toggle .theme-icon {
   display: none;
 }
 
-.theme-toggle .theme-icon--system {
+/* Light shown -> moon (switch to dark). */
+.theme-toggle .theme-icon--moon {
   display: block;
 }
 
-html[data-theme-mode="light"] .theme-toggle .theme-icon--system,
-html[data-theme-mode="dark"] .theme-toggle .theme-icon--system {
+html[data-theme="dark"] .theme-toggle .theme-icon--moon {
   display: none;
 }
 
-html[data-theme-mode="light"] .theme-toggle .theme-icon--light,
-html[data-theme-mode="dark"] .theme-toggle .theme-icon--dark {
+html[data-theme="dark"] .theme-toggle .theme-icon--sun {
   display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .theme-toggle .theme-icon--moon {
+    display: none;
+  }
+
+  html:not([data-theme="light"]) .theme-toggle .theme-icon--sun {
+    display: block;
+  }
+}
+
+/* Narrow screens: keep the toggle top-right, level with the nav pill. The
+   pill is re-centred in the space left of the toggle (see --nav-shift) so the
+   two never overlap, even at 320px. */
+@media (max-width: 600px) {
+  .theme-toggle {
+    top: 15px;
+    right: max(8px, env(safe-area-inset-right));
+    width: 36px;
+    height: 36px;
+  }
+
+  .top-nav {
+    left: calc(50% - var(--nav-shift, 0px));
+  }
+}
+
+@media (max-width: 400px) {
+  .top-nav {
+    --nav-shift: 12px;
+  }
+}
+
+@media (max-width: 340px) {
+  .top-nav {
+    --nav-shift: 20px;
+  }
+
+  .top-nav a {
+    padding-inline: 7px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Ambient background glow. Soft warm pools of colour (ivory, sand, a hint of
+   clay) in the page corners, adapted from the warm-neutral Toolome brand
+   palette. Sits above the body colour and below all content, under the noise
+   texture. Static: no animation.
+   --------------------------------------------------------------------------- */
+.ambient-gradient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 75% 60% at 100% 0%, rgba(214, 160, 124, 0.42) 0%, rgba(214, 160, 124, 0) 68%),
+    radial-gradient(ellipse 70% 60% at 0% 12%, rgba(206, 190, 160, 0.55) 0%, rgba(206, 190, 160, 0) 70%),
+    radial-gradient(ellipse 85% 55% at 65% 105%, rgba(228, 206, 178, 0.6) 0%, rgba(228, 206, 178, 0) 72%);
+}
+
+html[data-theme="dark"] .ambient-gradient {
+  background-image:
+    radial-gradient(ellipse 75% 60% at 100% 0%, rgba(176, 100, 66, 0.34) 0%, rgba(176, 100, 66, 0) 68%),
+    radial-gradient(ellipse 70% 60% at 0% 12%, rgba(132, 112, 82, 0.32) 0%, rgba(132, 112, 82, 0) 70%),
+    radial-gradient(ellipse 85% 55% at 65% 105%, rgba(104, 86, 64, 0.34) 0%, rgba(104, 86, 64, 0) 72%);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .ambient-gradient {
+    background-image:
+      radial-gradient(ellipse 75% 60% at 100% 0%, rgba(176, 100, 66, 0.34) 0%, rgba(176, 100, 66, 0) 68%),
+    radial-gradient(ellipse 70% 60% at 0% 12%, rgba(132, 112, 82, 0.32) 0%, rgba(132, 112, 82, 0) 70%),
+    radial-gradient(ellipse 85% 55% at 65% 105%, rgba(104, 86, 64, 0.34) 0%, rgba(104, 86, 64, 0) 72%);
+  }
 }

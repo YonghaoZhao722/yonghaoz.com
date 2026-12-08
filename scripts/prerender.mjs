@@ -120,13 +120,17 @@ html[data-theme=dark] th{background:#262522}
 .theme-toggle:focus-visible{outline:2px solid #555;outline-offset:3px}
 .theme-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .theme-toggle .theme-icon{display:none}
-.theme-toggle .theme-icon--system{display:inline-flex}
-html[data-theme-mode=light] .theme-toggle .theme-icon--system,html[data-theme-mode=dark] .theme-toggle .theme-icon--system{display:none}
-html[data-theme-mode=light] .theme-toggle .theme-icon--light,html[data-theme-mode=dark] .theme-toggle .theme-icon--dark{display:inline-flex}
+.theme-toggle .theme-icon--moon{display:inline-flex}
+html[data-theme=dark] .theme-toggle .theme-icon--moon{display:none}
+html[data-theme=dark] .theme-toggle .theme-icon--sun{display:inline-flex}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) .theme-toggle .theme-icon--moon{display:none}html:not([data-theme=light]) .theme-toggle .theme-icon--sun{display:inline-flex}}
 html[data-theme=dark] .theme-toggle{border-color:rgba(236,233,225,.16);background:rgba(255,255,255,.06);color:#b3aea2}
 html[data-theme=dark] .theme-toggle:hover{color:#ece9e1}
 @media (prefers-color-scheme:dark){html:not([data-theme=light]) .theme-toggle{border-color:rgba(236,233,225,.16);background:rgba(255,255,255,.06);color:#b3aea2}html:not([data-theme=light]) .theme-toggle:hover{color:#ece9e1}}
-@media (max-width:600px){.theme-toggle{top:auto;bottom:14px;right:14px}}`
+.ambient-gradient{position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(ellipse 75% 60% at 100% 0%,rgba(214,160,124,.42) 0%,rgba(214,160,124,0) 68%),radial-gradient(ellipse 70% 60% at 0% 12%,rgba(206,190,160,.55) 0%,rgba(206,190,160,0) 70%),radial-gradient(ellipse 85% 55% at 65% 105%,rgba(228,206,178,.6) 0%,rgba(228,206,178,0) 72%)}
+html[data-theme=dark] .ambient-gradient{background-image:radial-gradient(ellipse 75% 60% at 100% 0%,rgba(176,100,66,.34) 0%,rgba(176,100,66,0) 68%),radial-gradient(ellipse 70% 60% at 0% 12%,rgba(132,112,82,.32) 0%,rgba(132,112,82,0) 70%),radial-gradient(ellipse 85% 55% at 65% 105%,rgba(104,86,64,.34) 0%,rgba(104,86,64,0) 72%)}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) .ambient-gradient{background-image:radial-gradient(ellipse 75% 60% at 100% 0%,rgba(176,100,66,.34) 0%,rgba(176,100,66,0) 68%),radial-gradient(ellipse 70% 60% at 0% 12%,rgba(132,112,82,.32) 0%,rgba(132,112,82,0) 70%),radial-gradient(ellipse 85% 55% at 65% 105%,rgba(104,86,64,.34) 0%,rgba(104,86,64,0) 72%)}}
+`
 
 function paperPage(p) {
   const canonical = `${SITE}/papers/${p.slug}/`
@@ -208,6 +212,7 @@ function paperPage(p) {
     <style>${css}</style>
   </head>
   <body>
+    <div class="ambient-gradient" aria-hidden="true"></div>
     <nav><a href="/">← Yonghao Zhao</a><a href="/about/yonghao-zhao/">About</a>${papers.filter((x) => x !== p).map((x) => `<a href="/papers/${x.slug}/">${esc(x.short)}</a>`).join('')}</nav>
     <article>
       <h1>${esc(p.title)}</h1>
@@ -293,6 +298,7 @@ function profilePage() {
     <style>${css}</style>
   </head>
   <body>
+    <div class="ambient-gradient" aria-hidden="true"></div>
     <nav><a href="/">← Yonghao Zhao</a></nav>
     <article>
       <h1>Yonghao Zhao</h1>
