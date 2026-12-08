@@ -4,6 +4,7 @@
 // - generates dist/sitemap.xml
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { SITE, person, papers, profile } from './site-data.mjs'
+import { themeToggleHtml, themeInitScript, themeColorMetas } from '../src/theme-toggle.mjs'
 import { createServer } from 'vite'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
@@ -103,7 +104,29 @@ function citationMeta(p) {
   return m.map(([k, v]) => `<meta name="${k}" content="${esc(v)}">`).join('\n    ')
 }
 
-const css = `body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:820px;margin:0 auto;padding:24px 20px 64px;line-height:1.6;color:#1d1d1f;background:#fafafa}a{color:#0b5cad}h1{font-size:1.6rem;line-height:1.3}h2{font-size:1.15rem;margin-top:2rem}h3{font-size:1rem;margin-top:1.2rem}img{max-width:100%;height:auto;border-radius:12px}pre{background:#f0f0f3;padding:12px;border-radius:8px;overflow:auto;font-size:.85rem}.meta{color:#555}nav a{margin-right:14px}dt{font-weight:600;margin-top:.8rem}.scope,.answer-block,.limitations,.citable-claim{background:#f0f4f8;border-left:4px solid #0b5cad;padding:14px 16px;border-radius:8px;margin:1rem 0}.answer-block p:last-child,.scope p:last-child,.citable-claim p:last-child{margin-bottom:0}.updated{color:#666;font-size:.85rem;margin-top:.6rem}.usecase dt,.related dt{font-weight:600;margin-top:1rem}table{width:100%;border-collapse:collapse;font-size:.92rem;margin:1rem 0}th,td{border:1px solid #ddd;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f0f0f3}ol.steps{padding-left:1.2rem}ol.steps li{margin:.4rem 0}`
+const css = `body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:820px;margin:0 auto;padding:24px 20px 64px;line-height:1.6;color:#1d1d1f;background:#fafafa}a{color:#0b5cad}h1{font-size:1.6rem;line-height:1.3}h2{font-size:1.15rem;margin-top:2rem}h3{font-size:1rem;margin-top:1.2rem}img{max-width:100%;height:auto;border-radius:12px}pre{background:#f0f0f3;padding:12px;border-radius:8px;overflow:auto;font-size:.85rem}.meta{color:#555}nav a{margin-right:14px}dt{font-weight:600;margin-top:.8rem}.scope,.answer-block,.limitations,.citable-claim{background:#f0f4f8;border-left:4px solid #0b5cad;padding:14px 16px;border-radius:8px;margin:1rem 0}.answer-block p:last-child,.scope p:last-child,.citable-claim p:last-child{margin-bottom:0}.updated{color:#666;font-size:.85rem;margin-top:.6rem}.usecase dt,.related dt{font-weight:600;margin-top:1rem}table{width:100%;border-collapse:collapse;font-size:.92rem;margin:1rem 0}th,td{border:1px solid #ddd;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f0f0f3}ol.steps{padding-left:1.2rem}ol.steps li{margin:.4rem 0}
+:root{color-scheme:light}
+html[data-theme=dark]{color-scheme:dark}
+html[data-theme=dark] body{color:#dcd9d0;background:#1c1b19}
+html[data-theme=dark] a{color:#8fb8ea}
+html[data-theme=dark] pre{background:#262522;color:#dcd9d0}
+html[data-theme=dark] .meta,html[data-theme=dark] .updated{color:#b3aea2}
+html[data-theme=dark] .scope,html[data-theme=dark] .answer-block,html[data-theme=dark] .limitations,html[data-theme=dark] .citable-claim{background:#1f2a36;border-left-color:#6ea0d6}
+html[data-theme=dark] th,html[data-theme=dark] td{border-color:#3a3935}
+html[data-theme=dark] th{background:#262522}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]){color-scheme:dark}html:not([data-theme=light]) body{color:#dcd9d0;background:#1c1b19}html:not([data-theme=light]) a{color:#8fb8ea}html:not([data-theme=light]) pre{background:#262522;color:#dcd9d0}html:not([data-theme=light]) .meta,html:not([data-theme=light]) .updated{color:#b3aea2}html:not([data-theme=light]) .scope,html:not([data-theme=light]) .answer-block,html:not([data-theme=light]) .limitations,html:not([data-theme=light]) .citable-claim{background:#1f2a36;border-left-color:#6ea0d6}html:not([data-theme=light]) th,html:not([data-theme=light]) td{border-color:#3a3935}html:not([data-theme=light]) th{background:#262522}}
+.theme-toggle{position:fixed;top:16px;right:16px;z-index:10;width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid rgba(70,65,50,.24);background:rgba(233,232,225,.6);color:#555;cursor:pointer}
+.theme-toggle:hover{color:#111}
+.theme-toggle:focus-visible{outline:2px solid #555;outline-offset:3px}
+.theme-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.theme-toggle .theme-icon{display:none}
+.theme-toggle .theme-icon--system{display:inline-flex}
+html[data-theme-mode=light] .theme-toggle .theme-icon--system,html[data-theme-mode=dark] .theme-toggle .theme-icon--system{display:none}
+html[data-theme-mode=light] .theme-toggle .theme-icon--light,html[data-theme-mode=dark] .theme-toggle .theme-icon--dark{display:inline-flex}
+html[data-theme=dark] .theme-toggle{border-color:rgba(236,233,225,.16);background:rgba(255,255,255,.06);color:#b3aea2}
+html[data-theme=dark] .theme-toggle:hover{color:#ece9e1}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) .theme-toggle{border-color:rgba(236,233,225,.16);background:rgba(255,255,255,.06);color:#b3aea2}html:not([data-theme=light]) .theme-toggle:hover{color:#ece9e1}}
+@media (max-width:600px){.theme-toggle{top:auto;bottom:14px;right:14px}}`
 
 function paperPage(p) {
   const canonical = `${SITE}/papers/${p.slug}/`
@@ -164,6 +187,8 @@ function paperPage(p) {
 <html lang="en">
   <head>
     <meta charset="UTF-8">
+    <script>${themeInitScript}</script>
+    ${themeColorMetas}
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${esc(p.short)}: ${esc(p.title.replace(/^[^:]+:\s*/, ''))} | Yonghao Zhao</title>
     <meta name="description" content="${esc(desc)}">${keywordMeta}
@@ -207,6 +232,8 @@ function paperPage(p) {
     </article>
     <footer><p class="meta">Yonghao Zhao · Ph.D. student, Biomedical Informatics, Modeling, and AI, University of Colorado Anschutz · <a href="/">yonghaoz.com</a></p></footer>
     ${goatcounter}
+    ${themeToggleHtml}
+    <script src="/theme.js" defer></script>
   </body>
 </html>
 `
@@ -244,6 +271,8 @@ function profilePage() {
 <html lang="en">
   <head>
     <meta charset="UTF-8">
+    <script>${themeInitScript}</script>
+    ${themeColorMetas}
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Yonghao Zhao | PhD Student in Biomedical Informatics &amp; AI, CU Anschutz</title>
     <meta name="description" content="${esc(profile.metaDescription || person.description)}">
@@ -275,6 +304,8 @@ function profilePage() {
     </article>
     <footer><p class="meta">Yonghao Zhao · Ph.D. student, Biomedical Informatics, Modeling, and AI, University of Colorado Anschutz · ${SITE}</p></footer>
     ${goatcounter}
+    ${themeToggleHtml}
+    <script src="/theme.js" defer></script>
   </body>
 </html>
 `

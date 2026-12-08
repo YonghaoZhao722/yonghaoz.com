@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import LiquidGlass from 'liquid-glass-react'
 import './App.css'
 import Blog, { postPath } from './Blog'
+import { themeToggleHtml } from './theme-toggle.mjs'
 
 const topNavItems = [
   { href: './', label: 'Home', page: 'home' },
@@ -858,7 +859,7 @@ function PublicationItem({ item }) {
           {item.venue}
           {item.year ? `, ${item.year}` : ''}
           {item.featured && (
-            <span style={{ color: '#e06060', marginLeft: '0.4em', fontSize: '0.92em' }}>
+            <span className="pub-featured" style={{ marginLeft: '0.4em', fontSize: '0.92em' }}>
               ({item.featured})
             </span>
           )}
@@ -1056,6 +1057,7 @@ function App() {
     <>
       <div className="noise-overlay" />
       <div className="top-nav-halo" aria-hidden="true" />
+      <span className="theme-toggle-slot" dangerouslySetInnerHTML={{ __html: themeToggleHtml }} />
 
       <div className="site-shell">
         <TopNavigation currentPage={page === 'post' ? 'blog' : page} />
