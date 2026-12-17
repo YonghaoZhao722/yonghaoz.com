@@ -1912,6 +1912,31 @@ html.theme-switching *::after {
   }
 }
 
+/* Mobile top nav: keep it centred on the viewport like the original layout
+   (no left shift). On narrow screens the round theme button shrinks to 32px
+   so it never touches the centred nav pill. */
+@media (max-width: 800px) {
+  .top-nav {
+    left: 50%;
+  }
+}
+
+@media (max-width: 400px) {
+  .theme-switch {
+    --sw-w: 32px;
+    --sw-h: 32px;
+    width: 32px;
+    height: 32px;
+    top: 17px;
+    right: max(4px, env(safe-area-inset-right));
+  }
+
+  .theme-switch__icon {
+    width: 15px;
+    height: 15px;
+  }
+}
+
 @media (max-width: 360px) {
   .site-shell {
     padding-left: 16px;
