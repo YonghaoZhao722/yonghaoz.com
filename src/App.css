@@ -1832,9 +1832,29 @@ html.theme-switching *::after {
     overflow-wrap: anywhere;
   }
 
+  /* Contact block: email pill + copy button and the 4 social buttons share
+     two columns, so both rows have the same width and ORCID sits exactly
+     under the copy button. */
+  .profile-block .contact-block {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) auto;
+    justify-content: start;
+    column-gap: 6px;
+    row-gap: 10px;
+    width: max-content;
+    max-width: 100%;
+  }
+
+  .profile-block .email-row {
+    display: contents;
+  }
+
   .profile-block .profile-links {
-    justify-content: flex-start;
-    gap: 8px;
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
   }
 
   /* Theme control: single round button showing the current mode's icon. */
@@ -1917,6 +1937,6 @@ html.theme-switching *::after {
   }
 
   .profile-block .profile-links {
-    gap: 6px;
+    gap: 4px;
   }
 }
