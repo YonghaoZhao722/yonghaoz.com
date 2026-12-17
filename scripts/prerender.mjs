@@ -13,7 +13,7 @@ const dist = new URL('../dist/', import.meta.url)
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const goatcounter = '<script data-goatcounter="https://yonghaoz.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>'
 const jsonLd = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`
-const venueLine = (p) => `${p.venue}, ${p.year}`
+const venueLine = (p) => p.venueLabel || `${p.venue}, ${p.year}`
 
 const personLd = {
   '@context': 'https://schema.org', '@type': 'Person', '@id': `${SITE}/#person`,
@@ -45,21 +45,21 @@ const websiteLd = {
 }
 
 function articleLd(p) {
-  const sameAs = [...new Set([`https://doi.org/${p.doi}`, p.url, p.code, p.archive].filter(Boolean))]
+  const sameAs = [...new Set([p.doi ? `https://doi.org/${p.doi}` : null, p.url, p.code, p.archive].filter(Boolean))]
   const ld = {
     '@context': 'https://schema.org', '@type': 'ScholarlyArticle',
     headline: p.title, name: p.title, url: `${SITE}/papers/${p.slug}/`,
     datePublished: p.date.replace(/\//g, '-'),
     dateModified: (p.dateModified || p.date).replace(/\//g, '-'),
     author: p.authors.map((name) => (name === person.name ? { '@id': `${SITE}/#person`, '@type': 'Person', name } : { '@type': 'Person', name })),
-    identifier: { '@type': 'PropertyValue', propertyID: 'DOI', value: p.doi },
+    ...(p.doi ? { identifier: { '@type': 'PropertyValue', propertyID: 'DOI', value: p.doi } } : {}),
     sameAs,
-    isPartOf: p.isPreprint ? undefined : { '@type': 'Periodical', name: p.venue },
+    isPartOf: p.isPreprint ? undefined : { '@type': p.conference ? 'Event' : 'Periodical', name: p.venue },
     mainEntityOfPage: { '@type': 'WebPage', '@id': `${SITE}/papers/${p.slug}/`, url: `${SITE}/papers/${p.slug}/`, isPartOf: { '@id': `${SITE}/#website` } },
     publisher: { '@type': 'Organization', name: p.publisher },
     abstract: p.abstract.map(([, t]) => t).join(' '),
     description: p.schemaDescription || p.tldr,
-    image: `${SITE}${p.image}`,
+    image: p.image ? `${SITE}${p.image}` : undefined,
   }
   if (p.keywords?.length) ld.keywords = p.keywords.join(', ')
   if (p.about?.length) ld.about = p.about.map((name) => ({ '@type': 'Thing', name }))
@@ -84,22 +84,27 @@ function bibtex(p) {
   const key = `zhao${p.year}${p.slug}`
   const f = [`  title = {${p.title}}`, `  author = {${p.authors.map((a) => { const s = a.split(' '); return `${s.pop()}, ${s.join(' ')}` }).join(' and ')}}`]
   if (p.isPreprint) f.push(`  journal = {bioRxiv}`)
+  else if (p.conference) f.push(`  booktitle = {${p.venue}}`)
   else f.push(`  journal = {${p.venue}}`)
   if (p.volume) f.push(`  volume = {${p.volume}}`)
   if (p.issue) f.push(`  number = {${p.issue}}`)
   if (p.article) f.push(`  pages = {${p.article}}`)
-  f.push(`  year = {${p.year}}`, `  doi = {${p.doi}}`, `  url = {https://doi.org/${p.doi}}`)
-  return `@article{${key},\n${f.join(',\n')}\n}`
+  f.push(`  year = {${p.year}}`)
+  if (p.doi) f.push(`  doi = {${p.doi}}`, `  url = {https://doi.org/${p.doi}}`)
+  else if (p.url) f.push(`  url = {${p.url}}`)
+  return `@${p.conference ? 'inproceedings' : 'article'}{${key},\n${f.join(',\n')}\n}`
 }
 
 function citationMeta(p) {
   const m = [['citation_title', p.title], ...p.authors.map((a) => ['citation_author', a]), ['citation_publication_date', p.date]]
   if (p.isPreprint) m.push(['citation_publisher', 'bioRxiv'], ['citation_journal_title', 'bioRxiv'])
+  else if (p.conference) m.push(['citation_conference_title', p.venue], ['citation_publisher', p.publisher])
   else m.push(['citation_journal_title', p.venue], ['citation_publisher', p.publisher])
   if (p.volume) m.push(['citation_volume', p.volume])
   if (p.issue) m.push(['citation_issue', p.issue])
   if (p.article) m.push(['citation_firstpage', p.article])
-  m.push(['citation_doi', p.doi], ['citation_abstract_html_url', `${SITE}/papers/${p.slug}/`])
+  if (p.doi) m.push(['citation_doi', p.doi])
+  m.push(['citation_abstract_html_url', `${SITE}/papers/${p.slug}/`])
   if (p.pmid) m.push(['citation_pmid', p.pmid])
   return m.map(([k, v]) => `<meta name="${k}" content="${esc(v)}">`).join('\n    ')
 }
@@ -122,8 +127,8 @@ function paperPage(p) {
   const canonical = `${SITE}/papers/${p.slug}/`
   const desc = p.metaDescription || `${p.tldr} ${venueLine(p)}. First author: Yonghao Zhao.`
   const links = [
-    [p.isPreprint ? 'Paper (bioRxiv)' : 'Paper', p.url],
-    ['DOI', `https://doi.org/${p.doi}`],
+    [p.urlLabel || (p.isPreprint ? 'Paper (bioRxiv)' : 'Paper'), p.url],
+    ...(p.doi ? [['DOI', `https://doi.org/${p.doi}`]] : []),
     ['Code', p.code],
     ...(p.archive ? [['Archive', p.archive]] : []),
     ...(p.docs ? [['Docs', p.docs]] : []),
@@ -188,8 +193,8 @@ function paperPage(p) {
     <meta property="og:title" content="${esc(p.title)}">
     <meta property="og:description" content="${esc(p.tldr)}">
     <meta property="og:url" content="${canonical}">
-    <meta property="og:image" content="${SITE}${p.image}">
-    <meta name="twitter:card" content="summary_large_image">
+    ${p.image ? `<meta property="og:image" content="${SITE}${p.image}">
+    <meta name="twitter:card" content="summary_large_image">` : '<meta name="twitter:card" content="summary">'}
     <meta name="author" content="Yonghao Zhao">
     ${citationMeta(p)}
     ${jsonLd(websiteLd)}
@@ -201,15 +206,15 @@ function paperPage(p) {
     <nav><a href="/">← Yonghao Zhao</a><a href="/about/yonghao-zhao/">About</a>${papers.filter((x) => x !== p).map((x) => `<a href="/papers/${x.slug}/">${esc(x.short)}</a>`).join('')}</nav>
     <article>
       <h1>${esc(p.title)}</h1>
-      <p class="meta">${p.authors.map((a) => (a === person.name ? `<strong>${esc(a)}</strong>` : esc(a))).join(', ')}<br><em>${esc(venueLine(p))}</em> · DOI <a href="https://doi.org/${p.doi}">${p.doi}</a></p>
-      <p>${links.map(([l, h]) => `<a href="${h}">${esc(l)}</a>`).join(' · ')}</p>
+      <p class="meta">${p.authors.map((a) => (a === person.name ? `<strong>${esc(a)}</strong>` : esc(a))).join(', ')}<br><em>${esc(venueLine(p))}</em>${p.doi ? ` · DOI <a href="https://doi.org/${p.doi}">${p.doi}</a>` : ''}</p>
+      <p>${links.filter(([, h]) => h).map(([l, h]) => `<a href="${h}">${esc(l)}</a>`).join(' · ')}</p>
       ${p.citableClaim ? `<h2>Citable claim</h2>
       <div class="citable-claim">
         <p>${esc(p.citableClaim)}</p>
         ${p.citableClaimDetail ? `<p>${esc(p.citableClaimDetail)}${p.code ? ` Code: <a href="${esc(p.code)}">${esc(p.code)}</a>.` : ''}</p>` : ''}
         <pre>${esc(bibtex(p))}</pre>
       </div>` : ''}
-      <img src="${p.image}" alt="${esc(p.short)} overview figure">
+      ${p.image ? `<img src="${p.image}" alt="${esc(p.short)} overview figure">` : ''}
       <h2>TL;DR</h2>
       <p>${esc(p.tldr)}</p>${scopeBlock}${geoBlocks}${useCases}${stepsBlock}${table}${related}${keyResults}
       <h2>Abstract</h2>
@@ -255,7 +260,7 @@ function profilePage() {
   const scope = profile.scope
     ? `\n      <h2>${esc(profile.scope.heading || 'Who is this profile for — and who is it not for?')}</h2>\n      <div class="scope">\n        <h3>Problem</h3>\n        <p>${esc(profile.scope.problem)}</p>\n        <h3>For</h3>\n        <p>${esc(profile.scope.forWhom)}</p>\n        <h3>Not for</h3>\n        <p>${esc(profile.scope.notForWhom)}</p>\n        ${updatedLine}\n      </div>`
     : ''
-  const papersList = `\n      <h2>What papers has Yonghao Zhao published?</h2>\n      <div class="answer-block">\n        <ul>${papers.map((p) => `<li><strong>${esc(p.short)}</strong> — <a href="/papers/${p.slug}/">${esc(p.title)}</a>. <em>${esc(venueLine(p))}</em>. DOI <a href="https://doi.org/${p.doi}">${esc(p.doi)}</a>. ${esc(p.tldr)}</li>`).join('')}</ul>\n        ${updatedLine}\n      </div>`
+  const papersList = `\n      <h2>What papers has Yonghao Zhao published?</h2>\n      <div class="answer-block">\n        <ul>${papers.map((p) => `<li><strong>${esc(p.short)}</strong> — <a href="/papers/${p.slug}/">${esc(p.title)}</a>. <em>${esc(venueLine(p))}</em>.${p.doi ? ` DOI <a href="https://doi.org/${p.doi}">${esc(p.doi)}</a>.` : ''} ${esc(p.tldr)}</li>`).join('')}</ul>\n        ${updatedLine}\n      </div>`
   const links = `\n      <h2>Where can I find Yonghao Zhao online?</h2>\n      <div class="answer-block">\n        <ul>${person.sameAs.map((u) => `<li><a href="${u}">${esc(u)}</a></li>`).join('')}<li>Email: <a href="mailto:${person.email}">${esc(person.email)}</a></li><li>Site: <a href="${SITE}/">${SITE}/</a></li></ul>\n        ${updatedLine}\n      </div>`
   return `<!doctype html>
 <html lang="en">
