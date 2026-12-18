@@ -533,6 +533,87 @@ function TopNavigation({ currentPage }) {
   )
 }
 
+function MobileMenu({ currentPage }) {
+  const [open, setOpen] = useState(false)
+  const buttonRef = useRef(null)
+  const menuRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const close = () => setOpen(false)
+    const onPointerDown = (event) => {
+      if (buttonRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return
+      close()
+    }
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return
+      close()
+      buttonRef.current?.focus()
+    }
+    const desktop = window.matchMedia('(min-width: 801px)')
+    const onDesktop = (event) => { if (event.matches) close() }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    window.addEventListener('hashchange', close)
+    desktop.addEventListener('change', onDesktop)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('hashchange', close)
+      desktop.removeEventListener('change', onDesktop)
+    }
+  }, [open])
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={`mobile-menu-button${open ? ' is-open' : ''}`}
+        aria-label={open ? 'Close menu' : 'Open menu'}
+        aria-expanded={open}
+        aria-controls="mobile-menu"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="mobile-menu-button__icon" aria-hidden="true">
+          <span />
+          <span />
+        </span>
+      </button>
+      <nav
+        ref={menuRef}
+        id="mobile-menu"
+        className={`mobile-menu${open ? ' is-open' : ''}`}
+        aria-label="Primary navigation"
+        inert={!open}
+      >
+        <ul className="mobile-menu__list">
+          {topNavItems.map((item) => {
+            const active = currentPage === item.page
+            return (
+              <li key={item.label}>
+                <a
+                  href={item.href}
+                  className={active ? 'active' : undefined}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={(event) => {
+                    setOpen(false)
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+                    event.preventDefault()
+                    window.location.assign(item.page === 'home' ? '#' : item.href)
+                  }}
+                >
+                  {item.label}
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
+    </>
+  )
+}
+
 function ContactLinks() {
   const [copyStatus, setCopyStatus] = useState('')
 
@@ -1106,6 +1187,8 @@ function App() {
       <div className="noise-overlay" />
       <div className="top-nav-halo" aria-hidden="true" />
       <span className="theme-toggle-slot" dangerouslySetInnerHTML={{ __html: themeToggleHtml }} />
+
+      <MobileMenu currentPage={page === 'post' ? 'blog' : page} />
 
       <div className="site-shell">
         <TopNavigation currentPage={page === 'post' ? 'blog' : page} />
