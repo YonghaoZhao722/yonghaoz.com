@@ -104,6 +104,35 @@ const newsItems = [
 const publicationItems = [
   {
     title:
+      'Identifying Bias Directions from Population Residuals in Reference-shifted Deconvolution',
+    titleUrl: 'https://openreview.net/forum?id=kGWEWkGgik',
+    authors: [
+      'Shixin Wang',
+      'Yonghao Zhao',
+      'Changtao Li',
+      'Jielei Chu',
+      'Yazhou He',
+      'Zhipeng Luo',
+    ],
+    venue: 'Under review at ICLR 2027',
+    image: '/popls-cover.svg',
+    imageBorder: '#d0dfeb',
+    imageAlt: 'PopLS uses pooled marker residuals to correct cell-type fraction estimates',
+    links: [
+      {
+        type: 'site',
+        label: 'OpenReview',
+        href: 'https://openreview.net/forum?id=kGWEWkGgik',
+      },
+      {
+        type: 'paper',
+        label: 'Paper',
+        href: '/popls.pdf',
+      },
+    ],
+  },
+  {
+    title:
       'DeSCENT: Deconvolutional Single-Cell RNA-seq Enhances Transcriptome-based Cancer Survival Analysis',
     titleUrl: 'https://doi.org/10.1093/bioinformatics/btag810',
     authors: [
