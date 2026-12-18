@@ -2039,8 +2039,8 @@ html.theme-switching *::after {
   }
 
   .profile-avatar {
-    width: clamp(80px, 25vw, 132px);
-    height: clamp(80px, 25vw, 132px);
+    width: clamp(84px, calc(42vw - 53px), 144px);
+    height: clamp(84px, calc(42vw - 53px), 144px);
   }
 }
 
