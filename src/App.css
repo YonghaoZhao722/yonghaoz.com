@@ -1828,10 +1828,9 @@ html.theme-switching *::after {
   }
 
   .profile-block .email-link {
-    width: 100%;
+    width: auto;
     max-width: 100%;
     flex: 0 1 auto;
-    justify-content: center;
   }
 
   .profile-block .email-link__label {
@@ -1844,11 +1843,11 @@ html.theme-switching *::after {
      under the copy button. */
   .profile-block .contact-block {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, max-content) auto;
     justify-content: start;
     column-gap: 6px;
     row-gap: 10px;
-    width: 100%;
+    width: max-content;
     max-width: 100%;
   }
 
@@ -2024,5 +2023,39 @@ html.theme-switching *::after {
 @media (max-width: 340px) {
   .top-nav a {
     padding-inline: 3px;
+  }
+}
+
+/* Mobile header (<=440px): keep the compact contact buttons as they are and
+   move the whole name + contact block to the right content edge instead.
+   The avatar grows with the viewport so the gap between avatar and the
+   right block stays balanced. */
+@media (max-width: 440px) {
+  .profile-block {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    column-gap: 16px;
+  }
+
+  .profile-avatar {
+    width: clamp(100px, calc(100vw - 274px), 140px);
+    height: clamp(100px, calc(100vw - 274px), 140px);
+  }
+}
+
+@media (max-width: 370px) {
+  .profile-block {
+    column-gap: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .profile-block {
+    column-gap: 12px;
+  }
+
+  .profile-avatar {
+    width: clamp(80px, calc(100vw - 236px), 112px);
+    height: clamp(80px, calc(100vw - 236px), 112px);
   }
 }
