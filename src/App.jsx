@@ -535,8 +535,45 @@ function TopNavigation({ currentPage }) {
 
 function MobileMenu({ currentPage }) {
   const [open, setOpen] = useState(false)
+  const [mode, setMode] = useState('idle')
+  const [preview, setPreview] = useState(null)
   const buttonRef = useRef(null)
   const menuRef = useRef(null)
+  const listRef = useRef(null)
+  const pillRef = useRef(null)
+  const gestureRef = useRef(null)
+  const suppressClick = useRef(false)
+
+  const placePill = useCallback((link) => {
+    if (!link || !pillRef.current || !listRef.current) return
+    const box = link.getBoundingClientRect()
+    const listBox = listRef.current.getBoundingClientRect()
+    const style = pillRef.current.style
+    style.width = `${box.width}px`
+    style.height = `${box.height}px`
+    style.setProperty('--pill-x', `${box.left - listBox.left}px`)
+    style.setProperty('--pill-y', `${box.top - listBox.top}px`)
+  }, [])
+
+  const alignSelected = useCallback(() => {
+    placePill(listRef.current?.querySelector('[aria-current="page"]'))
+  }, [placePill])
+
+  useLayoutEffect(() => {
+    if (!open) return undefined
+    let disposed = false
+    const align = () => {
+      if (!disposed && !gestureRef.current?.dragging) alignSelected()
+    }
+    align()
+    const observer = new ResizeObserver(align)
+    observer.observe(listRef.current)
+    document.fonts.ready.then(align)
+    return () => {
+      disposed = true
+      observer.disconnect()
+    }
+  }, [open, currentPage, alignSelected])
 
   useEffect(() => {
     if (!open) return undefined
@@ -561,8 +598,86 @@ function MobileMenu({ currentPage }) {
       document.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('hashchange', close)
       desktop.removeEventListener('change', onDesktop)
+      gestureRef.current = null
+      setMode('idle')
+      setPreview(null)
     }
   }, [open])
+
+  function navigate(item) {
+    window.location.assign(item.page === 'home' ? '#' : item.href)
+  }
+
+  function links() {
+    return [...listRef.current.querySelectorAll('a')]
+  }
+
+  function nearestLink(center) {
+    return links().reduce((closest, link) =>
+      Math.abs(link.offsetTop + link.offsetHeight / 2 - center) <
+      Math.abs(closest.offsetTop + closest.offsetHeight / 2 - center) ? link : closest)
+  }
+
+  function cancelGesture() {
+    if (gestureRef.current) suppressClick.current = true
+    gestureRef.current = null
+    setMode('idle')
+    setPreview(null)
+    requestAnimationFrame(alignSelected)
+  }
+
+  function startPress(event) {
+    if (gestureRef.current || event.button !== 0 || !event.isPrimary || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    suppressClick.current = false
+    const link = event.target.closest('a')
+    if (!link) return
+    gestureRef.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      link,
+      top: link.offsetTop,
+      height: link.getBoundingClientRect().height,
+      dragging: false,
+    }
+    setMode('press')
+  }
+
+  function movePress(event) {
+    const gesture = gestureRef.current
+    if (!gesture || gesture.id !== event.pointerId) return
+    const dy = event.clientY - gesture.startY
+    if (!gesture.dragging) {
+      if (Math.abs(dy) < 6) return
+      gesture.dragging = true
+      placePill(gesture.link)
+      listRef.current.setPointerCapture(gesture.id)
+      setMode('drag')
+    }
+    event.preventDefault()
+    const list = listRef.current
+    const top = Math.max(0, Math.min(list.clientHeight - gesture.height, gesture.top + dy))
+    gesture.center = top + gesture.height / 2
+    pillRef.current.style.setProperty('--pill-y', `${top}px`)
+    const target = nearestLink(gesture.center)
+    setPreview(links().indexOf(target))
+  }
+
+  function endPress(event) {
+    const gesture = gestureRef.current
+    if (!gesture || gesture.id !== event.pointerId) return
+    gestureRef.current = null
+    setMode('idle')
+    setPreview(null)
+    if (!gesture.dragging) return
+    suppressClick.current = true
+    const all = links()
+    const target = nearestLink(gesture.center ?? gesture.top + gesture.height / 2)
+    const item = topNavItems[all.indexOf(target)]
+    placePill(target)
+    setOpen(false)
+    navigate(item)
+  }
 
   return (
     <>
@@ -587,20 +702,44 @@ function MobileMenu({ currentPage }) {
         aria-label="Primary navigation"
         inert={!open}
       >
-        <ul className="mobile-menu__list">
-          {topNavItems.map((item) => {
+        <ul
+          ref={listRef}
+          className={`mobile-menu__list mobile-menu__list--${mode}`}
+          onPointerDown={startPress}
+          onPointerMove={movePress}
+          onPointerUp={endPress}
+          onPointerCancel={cancelGesture}
+          onLostPointerCapture={(event) => {
+            if (event.target === event.currentTarget && gestureRef.current?.id === event.pointerId) {
+              cancelGesture()
+            }
+          }}
+          onDragStart={(event) => event.preventDefault()}
+          onContextMenu={(event) => { if (gestureRef.current) event.preventDefault() }}
+          onClickCapture={(event) => {
+            if (event.detail && suppressClick.current && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+              suppressClick.current = false
+              event.preventDefault()
+              event.stopPropagation()
+            }
+          }}
+        >
+          <li ref={pillRef} className="mobile-menu__selection" aria-hidden="true" />
+          {topNavItems.map((item, index) => {
             const active = currentPage === item.page
             return (
               <li key={item.label}>
                 <a
                   href={item.href}
-                  className={active ? 'active' : undefined}
+                  draggable="false"
+                  className={[active ? 'active' : '', preview === index ? 'is-preview' : ''].filter(Boolean).join(' ') || undefined}
                   aria-current={active ? 'page' : undefined}
                   onClick={(event) => {
                     setOpen(false)
                     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
                     event.preventDefault()
-                    window.location.assign(item.page === 'home' ? '#' : item.href)
+                    placePill(event.currentTarget)
+                    navigate(item)
                   }}
                 >
                   {item.label}

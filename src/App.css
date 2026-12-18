@@ -2146,10 +2146,11 @@ html.theme-switching *::after {
     z-index: 102;
     box-sizing: border-box;
     display: block;
-    width: min(220px, calc(100vw - 48px));
+    width: max-content;
+    min-width: 152px;
     padding: 8px;
     border-radius: 24px;
-        background: rgba(250, 250, 248, 0.8);
+    background: rgba(250, 250, 248, 0.8);
     box-shadow:
       0 12px 40px rgba(35, 34, 28, 0.12),
       0 2px 8px rgba(35, 34, 28, 0.06),
@@ -2180,12 +2181,48 @@ html.theme-switching *::after {
   }
 
   .mobile-menu__list {
+    position: relative;
+    isolation: isolate;
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
     gap: 2px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Same liquid-glass selection pill as the desktop nav, sliding vertically. */
+  .mobile-menu__selection {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    border-radius: 16px;
+    pointer-events: none;
+    background: var(--nav-pill-bg);
+    box-shadow: var(--nav-pill-shadow);
+    backdrop-filter: blur(8px) saturate(120%);
+    -webkit-backdrop-filter: blur(8px) saturate(120%);
+    transform: translate3d(var(--pill-x, 0px), var(--pill-y, 0px), 0) scale(var(--pill-scale, 1));
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+  }
+
+  .mobile-menu__list--press,
+  .mobile-menu__list--drag {
+    --pill-scale: 1.04;
+  }
+
+  .mobile-menu__list--drag .mobile-menu__selection {
+    transition: box-shadow 180ms ease;
+    box-shadow: var(--nav-pill-shadow-drag);
+  }
+
+  .mobile-menu a.is-preview {
+    color: var(--text-primary);
   }
 
   .mobile-menu a {
@@ -2212,10 +2249,6 @@ html.theme-switching *::after {
   .mobile-menu a.active {
     font-weight: 600;
     color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.78);
-    box-shadow:
-      0 1px 6px rgba(35, 34, 28, 0.08),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.85);
   }
 
   .mobile-menu a:focus-visible {
@@ -2251,13 +2284,6 @@ html[data-theme="dark"] .mobile-menu {
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-html[data-theme="dark"] .mobile-menu a.active {
-  background: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 1px 6px rgba(0, 0, 0, 0.3),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-}
-
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) .mobile-menu-button {
     box-shadow:
@@ -2274,20 +2300,18 @@ html[data-theme="dark"] .mobile-menu a.active {
       inset 0 0 0 1px rgba(255, 255, 255, 0.12),
       inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
-
-  html:not([data-theme="light"]) .mobile-menu a.active {
-    background: rgba(255, 255, 255, 0.12);
-    box-shadow:
-      0 1px 6px rgba(0, 0, 0, 0.3),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mobile-menu,
   .mobile-menu.is-open,
   .mobile-menu-button__icon span,
+  .mobile-menu__selection,
   .mobile-menu a {
     transition: none;
+  }
+
+  .mobile-menu__list {
+    --pill-scale: 1;
   }
 }
