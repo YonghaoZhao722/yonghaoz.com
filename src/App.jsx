@@ -114,7 +114,7 @@ const publicationItems = [
       'Yazhou He',
       'Zhipeng Luo',
     ],
-    venue: 'Under review at ICLR 2027',
+    venue: 'ICLR 2027',
     image: '/popls-cover.svg',
     imageBorder: '#d0dfeb',
     imageAlt: 'PopLS uses pooled marker residuals to correct cell-type fraction estimates',
