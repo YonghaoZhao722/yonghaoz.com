@@ -70,6 +70,11 @@ const experienceItems = [
 
 const newsItems = [
   {
+    month: 'December',
+    year: '2026',
+    type: 'popls',
+  },
+  {
     month: 'November',
     year: '2026',
     type: 'descent',
@@ -743,6 +748,20 @@ function NewsItem({ item }) {
                 className="inline-news-icon"
               />{' '}
               <strong>CU Anschutz</strong> as a Ph.D. student!
+            </>
+          ) : null}
+          {item.type === 'popls' ? (
+            <>
+              One paper{' '}
+              <a
+                href="https://openreview.net/forum?id=kGWEWkGgik"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-link"
+              >
+                <strong>PopLS</strong>
+              </a>{' '}
+              has been accepted by <strong>ICLR 2027</strong>.
             </>
           ) : null}
           {item.type === 'graduation' ? (

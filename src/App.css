@@ -63,8 +63,12 @@
   --chip-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 12px rgba(35, 34, 28, 0.08);
   --button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1px 2px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(35, 34, 28, 0.06);
   --button-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 2px rgba(0, 0, 0, 0.08), 0 3px 10px rgba(0, 0, 0, 0.14);
-  --glass-sheen: radial-gradient(ellipse 70px 38px at var(--glass-x, 50%) var(--glass-y, 50%), rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 45%, transparent 80%);
-  --glass-sheen-nav: radial-gradient(ellipse 110px 45px at var(--glass-x, 50%) var(--glass-y, 50%), rgba(255, 255, 255, 0.55), transparent 80%);
+  /* Sheen color stops only. The radial-gradient, including the pointer-driven
+     --glass-x/--glass-y, lives on the ::before rules, so the coordinates resolve
+     on the hovered element instead of being frozen at :root. */
+  --glass-sheen-core: rgba(255, 255, 255, 0.42);
+  --glass-sheen-mid: rgba(255, 255, 255, 0.1);
+  --glass-sheen-nav-core: rgba(255, 255, 255, 0.55);
   --glass-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.08) 45%, rgba(255, 255, 255, 0.32));
 
   /* Publication link buttons. */
@@ -974,7 +978,7 @@ p {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--glass-sheen);
+  background: radial-gradient(ellipse 70px 38px at var(--glass-x, 50%) var(--glass-y, 50%), var(--glass-sheen-core), var(--glass-sheen-mid) 45%, transparent 80%);
   opacity: 0;
   transition: opacity 0.2s ease;
   pointer-events: none;
@@ -982,7 +986,7 @@ p {
 
 .top-nav__glass::before {
   z-index: 2;
-  background: var(--glass-sheen-nav);
+  background: radial-gradient(ellipse 110px 45px at var(--glass-x, 50%) var(--glass-y, 50%), var(--glass-sheen-nav-core), transparent 80%);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1430,8 +1434,9 @@ html[data-theme="dark"] {
   --chip-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px rgba(0, 0, 0, 0.35);
   --button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 2px rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.25);
   --button-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 2px rgba(0, 0, 0, 0.25), 0 3px 10px rgba(0, 0, 0, 0.4);
-  --glass-sheen: radial-gradient(ellipse 70px 38px at var(--glass-x, 50%) var(--glass-y, 50%), rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04) 45%, transparent 80%);
-  --glass-sheen-nav: radial-gradient(ellipse 110px 45px at var(--glass-x, 50%) var(--glass-y, 50%), rgba(255, 255, 255, 0.16), transparent 80%);
+  --glass-sheen-core: rgba(255, 255, 255, 0.14);
+  --glass-sheen-mid: rgba(255, 255, 255, 0.04);
+  --glass-sheen-nav-core: rgba(255, 255, 255, 0.16);
   --glass-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0.1));
 
   --btn-paper-bg: #2a2926;
@@ -1493,8 +1498,9 @@ html[data-theme="dark"] {
     --chip-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px rgba(0, 0, 0, 0.35);
     --button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 2px rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.25);
     --button-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 2px rgba(0, 0, 0, 0.25), 0 3px 10px rgba(0, 0, 0, 0.4);
-    --glass-sheen: radial-gradient(ellipse 70px 38px at var(--glass-x, 50%) var(--glass-y, 50%), rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04) 45%, transparent 80%);
-    --glass-sheen-nav: radial-gradient(ellipse 110px 45px at var(--glass-x, 50%) var(--glass-y, 50%), rgba(255, 255, 255, 0.16), transparent 80%);
+    --glass-sheen-core: rgba(255, 255, 255, 0.14);
+    --glass-sheen-mid: rgba(255, 255, 255, 0.04);
+    --glass-sheen-nav-core: rgba(255, 255, 255, 0.16);
     --glass-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0.1));
 
     --btn-paper-bg: #2a2926;
