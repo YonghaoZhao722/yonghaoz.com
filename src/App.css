@@ -1728,7 +1728,7 @@ html[data-switch-hold="dark"] .theme-switch__thumb {
     --sw-h: 32px;
     --sw-pad: 3px;
     top: 17px;
-    right: max(8px, env(safe-area-inset-right));
+    right: max(20px, env(safe-area-inset-right));
   }
 
   .theme-switch__icon {
@@ -1828,9 +1828,10 @@ html.theme-switching *::after {
   }
 
   .profile-block .email-link {
-    width: auto;
+    width: 100%;
     max-width: 100%;
     flex: 0 1 auto;
+    justify-content: center;
   }
 
   .profile-block .email-link__label {
@@ -1843,11 +1844,11 @@ html.theme-switching *::after {
      under the copy button. */
   .profile-block .contact-block {
     display: grid;
-    grid-template-columns: minmax(0, max-content) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     justify-content: start;
     column-gap: 6px;
     row-gap: 10px;
-    width: max-content;
+    width: 100%;
     max-width: 100%;
   }
 
@@ -1934,7 +1935,7 @@ html.theme-switching *::after {
     width: 32px;
     height: 32px;
     top: 17px;
-    right: max(4px, env(safe-area-inset-right));
+    right: max(20px, env(safe-area-inset-right));
   }
 
   .theme-switch__icon {
@@ -1969,5 +1970,59 @@ html.theme-switching *::after {
 
   .profile-block .profile-links {
     gap: 4px;
+  }
+}
+
+/* Mobile alignment fixes:
+   - About text uses the full content width (desktop keeps max-width: 92%).
+   - Theme button sits on the content's right edge instead of hugging the
+     screen edge; nav link padding tightens on narrow screens so the centred
+     nav pill keeps a clear gap from it down to 320px. */
+@media (max-width: 800px) {
+  #about p,
+  #about .about-interests {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 430px) {
+  .top-nav a {
+    padding-inline: 9px;
+  }
+}
+
+@media (max-width: 400px) {
+  .top-nav a {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 375px) {
+  .top-nav a {
+    padding-inline: 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .theme-switch {
+    right: max(16px, env(safe-area-inset-right));
+  }
+
+  .top-nav .glass {
+    padding: 3px;
+  }
+
+  .top-nav ul {
+    gap: 0;
+  }
+
+  .top-nav a {
+    padding-inline: 4px;
+  }
+}
+
+@media (max-width: 340px) {
+  .top-nav a {
+    padding-inline: 3px;
   }
 }
