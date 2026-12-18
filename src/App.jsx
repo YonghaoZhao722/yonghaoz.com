@@ -127,7 +127,7 @@ const publicationItems = [
       {
         type: 'paper',
         label: 'Paper',
-        href: '/popls.pdf',
+        href: 'https://openreview.net/pdf?id=kGWEWkGgik',
       },
     ],
   },
