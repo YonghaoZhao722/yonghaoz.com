@@ -2026,36 +2026,20 @@ html.theme-switching *::after {
   }
 }
 
-/* Mobile header (<=440px): keep the compact contact buttons as they are and
-   move the whole name + contact block to the right content edge instead.
-   The avatar grows with the viewport so the gap between avatar and the
-   right block stays balanced. */
-@media (max-width: 440px) {
+/* Mobile/tablet header (<=800px): one continuous rule. The avatar and the
+   compact name + contact block are centred as a pair, with a gap that stays
+   between 14px and 26px. The avatar scales with the viewport (25vw keeps it
+   inside the content width down to 320px and just above 360px, where the
+   name is widest relative to the space available). */
+@media (max-width: 800px) {
   .profile-block {
     grid-template-columns: auto auto;
-    justify-content: space-between;
-    column-gap: 16px;
+    justify-content: center;
+    column-gap: clamp(14px, 5.5vw, 26px);
   }
 
   .profile-avatar {
-    width: clamp(100px, calc(100vw - 274px), 140px);
-    height: clamp(100px, calc(100vw - 274px), 140px);
-  }
-}
-
-@media (max-width: 370px) {
-  .profile-block {
-    column-gap: 12px;
-  }
-}
-
-@media (max-width: 360px) {
-  .profile-block {
-    column-gap: 12px;
-  }
-
-  .profile-avatar {
-    width: clamp(80px, calc(100vw - 236px), 112px);
-    height: clamp(80px, calc(100vw - 236px), 112px);
+    width: clamp(80px, 25vw, 132px);
+    height: clamp(80px, 25vw, 132px);
   }
 }
