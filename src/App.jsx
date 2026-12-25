@@ -350,6 +350,30 @@ const subscribeToClient = () => () => {}
 const clientSnapshot = () => true
 const serverSnapshot = () => false
 
+// Links sit inside relatively positioned items, so offsetLeft/offsetTop are 0
+// for every label. Measure against the list so drag, width, and release all
+// use the same coordinates.
+function linkOffset(link, list) {
+  const box = link.getBoundingClientRect()
+  const listBox = list.getBoundingClientRect()
+  return {
+    left: box.left - listBox.left,
+    top: box.top - listBox.top,
+    width: box.width,
+    height: box.height,
+  }
+}
+
+function nearestLink(links, list, center, axis) {
+  return links.reduce((closest, link) => {
+    const next = linkOffset(link, list)
+    const current = linkOffset(closest, list)
+    const nextCenter = axis === 'x' ? next.left + next.width / 2 : next.top + next.height / 2
+    const currentCenter = axis === 'x' ? current.left + current.width / 2 : current.top + current.height / 2
+    return Math.abs(nextCenter - center) < Math.abs(currentCenter - center) ? link : closest
+  })
+}
+
 function NavigationGlass({ children }) {
   const isClient = useSyncExternalStore(subscribeToClient, clientSnapshot, serverSnapshot)
   // The glass library reads browser APIs while rendering; keep the static nav usable.
@@ -435,14 +459,15 @@ function TopNavigation({ currentPage }) {
     window.clearTimeout(slideTimer.current)
     suppressClick.current = false
     const link = event.target.closest('a')
-    if (!link) return
+    if (!link || !listRef.current) return
+    const box = linkOffset(link, listRef.current)
     const gesture = {
       id: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       link,
-      left: link.offsetLeft,
-      width: link.getBoundingClientRect().width,
+      left: box.left,
+      width: box.width,
       dragging: false,
     }
     gestureRef.current = gesture
@@ -460,13 +485,20 @@ function TopNavigation({ currentPage }) {
       }
       if (dx === 0) return
       gesture.dragging = true
+      gesture.startCenter = gesture.left + gesture.width / 2
       placePill(gesture.link)
       listRef.current.setPointerCapture(gesture.id)
       setMode('drag')
     }
     event.preventDefault()
-    const left = Math.max(0, Math.min(listRef.current.clientWidth - gesture.width, gesture.left + dx))
-    gesture.center = left + gesture.width / 2
+    const links = [...listRef.current.querySelectorAll('a')]
+    const rawCenter = gesture.startCenter + dx
+    const target = nearestLink(links, listRef.current, rawCenter, 'x')
+    const width = linkOffset(target, listRef.current).width
+    const left = Math.max(0, Math.min(listRef.current.clientWidth - width, rawCenter - width / 2))
+    gesture.center = rawCenter
+    gesture.width = width
+    pillRef.current.style.width = `${width}px`
     pillRef.current.style.setProperty('--pill-x', `${left}px`)
   }
 
@@ -479,9 +511,7 @@ function TopNavigation({ currentPage }) {
     suppressClick.current = true
     const links = [...listRef.current.querySelectorAll('a')]
     const center = gesture.center ?? gesture.left + gesture.width / 2
-    const target = links.reduce((closest, link) =>
-      Math.abs(link.offsetLeft + link.offsetWidth / 2 - center) <
-      Math.abs(closest.offsetLeft + closest.offsetWidth / 2 - center) ? link : closest)
+    const target = nearestLink(links, listRef.current, center, 'x')
     navigate(topNavItems[links.indexOf(target)])
     // The old page stays selected until its fade-out finishes.
     requestAnimationFrame(() => placePill(target))
@@ -656,10 +686,8 @@ function MobileMenu({ currentPage }) {
     return [...listRef.current.querySelectorAll('a')]
   }
 
-  function nearestLink(center) {
-    return links().reduce((closest, link) =>
-      Math.abs(link.offsetTop + link.offsetHeight / 2 - center) <
-      Math.abs(closest.offsetTop + closest.offsetHeight / 2 - center) ? link : closest)
+  function nearestMenuLink(center) {
+    return nearestLink(links(), listRef.current, center, 'y')
   }
 
   function cancelGesture() {
@@ -675,14 +703,15 @@ function MobileMenu({ currentPage }) {
     window.clearTimeout(slideTimer.current)
     suppressClick.current = false
     const link = event.target.closest('a')
-    if (!link) return
+    if (!link || !listRef.current) return
+    const box = linkOffset(link, listRef.current)
     gestureRef.current = {
       id: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       link,
-      top: link.offsetTop,
-      height: link.getBoundingClientRect().height,
+      top: box.top,
+      height: box.height,
       dragging: false,
     }
     setMode('press')
@@ -704,7 +733,7 @@ function MobileMenu({ currentPage }) {
     const top = Math.max(0, Math.min(list.clientHeight - gesture.height, gesture.top + dy))
     gesture.center = top + gesture.height / 2
     pillRef.current.style.setProperty('--pill-y', `${top}px`)
-    const target = nearestLink(gesture.center)
+    const target = nearestMenuLink(gesture.center)
     setPreview(links().indexOf(target))
   }
 
@@ -717,7 +746,7 @@ function MobileMenu({ currentPage }) {
     if (!gesture.dragging) return
     suppressClick.current = true
     const all = links()
-    const target = nearestLink(gesture.center ?? gesture.top + gesture.height / 2)
+    const target = nearestMenuLink(gesture.center ?? gesture.top + gesture.height / 2)
     const item = topNavItems[all.indexOf(target)]
     placePill(target)
     setOpen(false)

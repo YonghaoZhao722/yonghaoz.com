@@ -1,45 +1,118 @@
 // Liquid-glass lens for the nav selection pill.
-// Builds a displacement map that magnifies the middle of the pill and bends
-// the rim, then drives an SVG filter applied to the moving pill.
+// The moving droplet is a body-level layer. Chromium will not sample page
+// pixels through a backdrop filter that sits inside the transformed nav, so
+// the lens lives outside that stacking context and refracts the labels and
+// page text behind it.
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
-export function sampleLens(x, y, width, height) {
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value))
+}
+
+export function lensMagnification(mode = 'idle') {
+  if (mode === 'drag') return 1.42
+  if (mode === 'press' || mode === 'slide') return 1.22
+  return 1
+}
+
+// Pixel offsets for feDisplacementMap. A negative dx samples toward the
+// focus, so the label and the page behind the droplet grow. Magnification
+// stays even through the middle of the glass and eases only in the rim, so
+// a word scales up without its strokes shearing apart.
+export function sampleLens(x, y, width, height, mode = 'drag', focusX = width / 2, focusY = height / 2) {
   if (width <= 0 || height <= 0) return { dx: 0, dy: 0 }
 
   const radius = Math.min(width, height) / 2
-  const px = x + 0.5 - width / 2
-  const py = y + 0.5 - height / 2
-  const qx = Math.abs(px) - (width / 2 - radius)
-  const qy = Math.abs(py) - (height / 2 - radius)
+  const cx = x + 0.5 - width / 2
+  const cy = y + 0.5 - height / 2
+  const qx = Math.abs(cx) - (width / 2 - radius)
+  const qy = Math.abs(cy) - (height / 2 - radius)
   const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius
-  if (outside > 0.5) return { dx: 0, dy: 0 }
+  if (outside > 0) return { dx: 0, dy: 0 }
 
-  const depth = Math.max(0, Math.min(1, -outside / Math.max(4, radius * 0.9)))
-  const nx = px / (width / 2)
-  const ny = py / (height / 2)
-  const edge = (1 - depth) ** 1.35
-  const magnify = 0.22 * depth * depth
-  const bend = 0.62 * edge
+  const magnify = lensMagnification(mode)
+  if (magnify <= 1) return { dx: 0, dy: 0 }
+
+  const depth = clamp(-outside / Math.max(radius, 1), 0, 1)
+  // Keep magnification even across the word, then ease it off before the
+  // rim. A steep shift at the edge tears a letter the droplet only partly
+  // covers, and a dome across the whole word shears the strokes.
+  const rim = 0.62
+  const edge = clamp(depth / rim, 0, 1)
+  const dome = edge * edge * (3 - 2 * edge)
+  const localMag = 1 + (magnify - 1) * dome
+  const px = x + 0.5 - focusX
+  const py = y + 0.5 - focusY
   return {
-    dx: nx * (-magnify + bend),
-    dy: ny * (-magnify * 0.7 + bend * 1.05),
+    dx: px * (1 / localMag - 1),
+    dy: py * (1 / localMag - 1),
   }
 }
 
-export function lensScaleForSize(width, height, mode = 'idle') {
-  const basis = Math.max(18, Math.min(width, height))
-  if (mode === 'drag') return Math.max(9, Math.round(basis * 0.42))
-  if (mode === 'press' || mode === 'slide') return Math.max(7, Math.round(basis * 0.32))
-  return Math.max(3, Math.round(basis * 0.12))
+export function lensScaleForSize(width, height, mode = 'idle', focusX = width / 2, focusY = height / 2) {
+  const w = Math.max(1, Math.round(width))
+  const h = Math.max(1, Math.round(height))
+  let maxAbs = 0.5
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const { dx, dy } = sampleLens(x, y, w, h, mode, focusX, focusY)
+      maxAbs = Math.max(maxAbs, Math.abs(dx), Math.abs(dy))
+    }
+  }
+  // SVG displacement is scale * (channel - 0.5), and the channel spans 0..1,
+  // so the scale has to be a little more than twice the largest pixel offset.
+  return Math.ceil(maxAbs * 2) + 2
 }
 
 function supportsBackdropRefraction() {
-  if (typeof CSS === 'undefined' || typeof CSS.supports !== 'function') return false
-  const ua = navigator.userAgent.toLowerCase()
-  if (ua.includes('firefox')) return false
-  return CSS.supports('filter', 'url(#nav-lens-probe)')
-    || CSS.supports('-webkit-filter', 'url(#nav-lens-probe)')
+  if (typeof navigator === 'undefined') return false
+  const brands = navigator.userAgentData?.brands
+  if (Array.isArray(brands) && brands.length > 0) {
+    return brands.some((entry) => /Chromium/i.test(entry.brand))
+  }
+  const ua = navigator.userAgent || ''
+  if (/Firefox|FxiOS/i.test(ua)) return false
+  if (/CriOS|FxiOS|EdgiOS/i.test(ua)) return false
+  if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua)) return false
+  return /Chrome|Chromium|Edg/i.test(ua)
+}
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+// Desktop labels sit in the middle of the pill. Mobile labels are left
+// aligned, so the lens has to magnify around the word rather than the
+// middle of the wide menu row.
+function labelFocus(pill, rect) {
+  const fallback = { x: rect.width / 2, y: rect.height / 2 }
+  const list = pill.closest('ul')
+  if (!list || rect.width < 2 || rect.height < 2) return fallback
+  const links = [...list.querySelectorAll('a')]
+  if (links.length === 0) return fallback
+
+  const cx = rect.left + rect.width / 2
+  const cy = rect.top + rect.height / 2
+  let best = links[0]
+  let bestDist = Infinity
+  for (const link of links) {
+    const box = link.getBoundingClientRect()
+    const dist = Math.hypot(box.left + box.width / 2 - cx, box.top + box.height / 2 - cy)
+    if (dist < bestDist) {
+      bestDist = dist
+      best = link
+    }
+  }
+
+  const range = document.createRange()
+  range.selectNodeContents(best)
+  const text = range.getBoundingClientRect()
+  if (text.width < 2 || text.height < 2) return fallback
+  return {
+    x: text.left + text.width / 2 - rect.left,
+    y: text.top + text.height / 2 - rect.top,
+  }
 }
 
 function ensureSvgRoot() {
@@ -61,10 +134,11 @@ function ensureSvgRoot() {
 function buildFilter(id) {
   const filter = document.createElementNS(SVG_NS, 'filter')
   filter.setAttribute('id', id)
-  filter.setAttribute('x', '-30%')
-  filter.setAttribute('y', '-30%')
-  filter.setAttribute('width', '160%')
-  filter.setAttribute('height', '160%')
+  filter.setAttribute('x', '0%')
+  filter.setAttribute('y', '0%')
+  filter.setAttribute('width', '100%')
+  filter.setAttribute('height', '100%')
+  filter.setAttribute('primitiveUnits', 'userSpaceOnUse')
   filter.setAttribute('color-interpolation-filters', 'sRGB')
 
   const image = document.createElementNS(SVG_NS, 'feImage')
@@ -73,11 +147,9 @@ function buildFilter(id) {
   image.setAttribute('preserveAspectRatio', 'none')
   image.setAttribute('x', '0')
   image.setAttribute('y', '0')
-  image.setAttribute('width', '100%')
-  image.setAttribute('height', '100%')
+  image.setAttribute('width', '1')
+  image.setAttribute('height', '1')
 
-  // One displacement pass keeps labels readable on light pages. A channel-split
-  // screen blend muddies the light theme into a dark smear.
   const displace = document.createElementNS(SVG_NS, 'feDisplacementMap')
   displace.setAttribute('in', 'SourceGraphic')
   displace.setAttribute('in2', 'map')
@@ -89,28 +161,45 @@ function buildFilter(id) {
   return filter
 }
 
-function renderMap(width, height) {
+function renderMap(width, height, mode, focusX, focusY) {
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(width))
   canvas.height = Math.max(1, Math.round(height))
   const ctx = canvas.getContext('2d')
   const image = ctx.createImageData(canvas.width, canvas.height)
+  const scale = lensScaleForSize(canvas.width, canvas.height, mode, focusX, focusY)
   for (let y = 0; y < canvas.height; y += 1) {
     for (let x = 0; x < canvas.width; x += 1) {
-      const { dx, dy } = sampleLens(x, y, canvas.width, canvas.height)
+      const { dx, dy } = sampleLens(x, y, canvas.width, canvas.height, mode, focusX, focusY)
       const i = (y * canvas.width + x) * 4
-      image.data[i] = Math.max(0, Math.min(255, Math.round(128 + dx * 127)))
-      image.data[i + 1] = Math.max(0, Math.min(255, Math.round(128 + dy * 127)))
+      image.data[i] = Math.max(0, Math.min(255, Math.round(127.5 + (dx / scale) * 255)))
+      image.data[i + 1] = Math.max(0, Math.min(255, Math.round(127.5 + (dy / scale) * 255)))
       image.data[i + 2] = 128
       image.data[i + 3] = 255
     }
   }
   ctx.putImageData(image, 0, 0)
-  return canvas.toDataURL()
+  return { href: canvas.toDataURL(), scale }
 }
 
-function setFilterScale(filter, scale) {
+function setFilterGeometry(filter, width, height, scale) {
+  const w = String(Math.max(1, Math.round(width)))
+  const h = String(Math.max(1, Math.round(height)))
+  const image = filter.querySelector('feImage')
+  image?.setAttribute('width', w)
+  image?.setAttribute('height', h)
   filter.querySelector('feDisplacementMap')?.setAttribute('scale', String(scale))
+}
+
+function ensurePortal(filterId) {
+  let portal = document.getElementById(`${filterId}-portal`)
+  if (portal) return portal
+  portal = document.createElement('div')
+  portal.id = `${filterId}-portal`
+  portal.className = 'nav-lens-portal'
+  portal.setAttribute('aria-hidden', 'true')
+  document.body.appendChild(portal)
+  return portal
 }
 
 export function mountNavLens(pill, filterId) {
@@ -128,37 +217,95 @@ export function mountNavLens(pill, filterId) {
   }
 
   const mapNode = document.getElementById(`${filterId}-map`)
+  const portal = ensurePortal(filterId)
   let lastKey = ''
   let frame = 0
+  let loadToken = 0
+  let mapReady = false
 
-  const sync = () => {
-    frame = 0
-    const width = pill.offsetWidth
-    const height = pill.offsetHeight
-    if (width < 2 || height < 2) return
-    const mode = pill.dataset.lens || 'idle'
-    const key = `${width}x${height}:${mode}`
-    if (key === lastKey) return
+  const hide = () => {
+    portal.classList.remove('is-on')
+    portal.style.opacity = '0'
+    pill.removeAttribute('data-lens-portal')
+  }
+
+  const showPortal = () => {
+    portal.classList.add('is-on')
+    portal.style.opacity = '1'
+    pill.dataset.lensPortal = 'on'
+  }
+
+  const applyBackdrop = () => {
+    const value = `url(#${filterId})`
+    portal.style.backdropFilter = 'none'
+    portal.style.webkitBackdropFilter = 'none'
+    // Force Chromium to drop the previous filter before the new map is used.
+    portal.getBoundingClientRect()
+    portal.style.backdropFilter = value
+    portal.style.webkitBackdropFilter = value
+  }
+
+  const refreshMap = (width, height, mode, focusX, focusY) => {
+    const key = `${Math.round(width)}x${Math.round(height)}:${mode}:${Math.round(focusX)}:${Math.round(focusY)}`
+    if (key === lastKey && mapReady) return
+    if (key === lastKey && loadToken > 0) return
     lastKey = key
-    mapNode.setAttribute('href', renderMap(width, height))
-    setFilterScale(filter, lensScaleForSize(width, height, mode))
-    pill.style.setProperty('--lens-filter', `url(#${filterId})`)
+    // Keep the current lens on screen while the next map loads. The pill
+    // changes size as it scales into the drag, and dropping the filter for
+    // that reload makes the droplet flash off mid-motion.
+    const { href, scale } = renderMap(width, height, mode, focusX, focusY)
+    setFilterGeometry(filter, width, height, scale)
+    const token = ++loadToken
+    const probe = new Image()
+    probe.onload = () => {
+      if (token !== loadToken) return
+      mapNode.setAttribute('href', href)
+      mapReady = true
+      applyBackdrop()
+      if ((pill.dataset.lens || 'idle') !== 'idle' && !prefersReducedMotion()) showPortal()
+    }
+    probe.src = href
+  }
+
+  const follow = () => {
+    frame = 0
+    const mode = pill.dataset.lens || 'idle'
+    const rect = pill.getBoundingClientRect()
+    const active = mode !== 'idle' && !prefersReducedMotion() && rect.width > 2 && rect.height > 2
+    if (!active) {
+      hide()
+      return
+    }
+
+    portal.style.left = `${rect.left}px`
+    portal.style.top = `${rect.top}px`
+    portal.style.width = `${rect.width}px`
+    portal.style.height = `${rect.height}px`
+    portal.style.borderRadius = getComputedStyle(pill).borderRadius
+    if (mapReady) showPortal()
+    const focus = labelFocus(pill, rect)
+    refreshMap(rect.width, rect.height, mode, focus.x, focus.y)
+    frame = requestAnimationFrame(follow)
   }
 
   const schedule = () => {
     if (frame) return
-    frame = requestAnimationFrame(sync)
+    frame = requestAnimationFrame(follow)
   }
 
-  const observer = new ResizeObserver(schedule)
-  observer.observe(pill)
   const modeObserver = new MutationObserver(schedule)
-  modeObserver.observe(pill, { attributes: true, attributeFilter: ['data-lens'] })
+  modeObserver.observe(pill, { attributes: true, attributeFilter: ['data-lens', 'style'] })
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const onMotion = () => schedule()
+  motion.addEventListener('change', onMotion)
   schedule()
 
   return () => {
-    observer.disconnect()
     modeObserver.disconnect()
+    motion.removeEventListener('change', onMotion)
     if (frame) cancelAnimationFrame(frame)
+    loadToken += 1
+    hide()
+    portal.remove()
   }
 }

@@ -56,10 +56,10 @@
   --nav-glass-shadow: 0 4px 20px rgba(35, 34, 28, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.65);
   --nav-pill-bg: rgba(255, 255, 255, 0.72);
   --nav-pill-shadow: 0 1px 5px rgba(35, 34, 28, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.8);
-  --nav-pill-shadow-drag: 0 8px 22px rgba(35, 34, 28, 0.16), 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
-  --nav-pill-lens-bg: rgba(255, 255, 255, 0.16);
-  --nav-pill-lens-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06) 42%, rgba(255, 255, 255, 0.22));
-  --nav-pill-rim: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.18) 38%, rgba(120, 170, 210, 0.28) 62%, rgba(255, 255, 255, 0.72));
+  --nav-pill-shadow-drag: 0 10px 24px rgba(35, 34, 28, 0.18), 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.42);
+  --nav-pill-lens-bg: rgba(255, 255, 255, 0.02);
+  --nav-pill-lens-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.01) 46%, rgba(255, 255, 255, 0.06));
+  --nav-pill-rim: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.22) 36%, rgba(120, 170, 210, 0.34) 62%, rgba(255, 255, 255, 0.78));
   --chip-border: rgba(70, 65, 50, 0.24);
   --chip-bg: rgba(233, 232, 225, 0.48);
   --chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -1px 2px rgba(70, 65, 50, 0.04), 0 2px 8px rgba(35, 34, 28, 0.04);
@@ -291,24 +291,26 @@ body {
 .top-nav__items--press,
 .top-nav__items--slide,
 .top-nav__items--drag {
-  --pill-scale: 1.08;
+  --pill-scale: 1.28;
 }
 
 .top-nav__items--press .top-nav__selection,
 .top-nav__items--slide .top-nav__selection,
 .top-nav__items--drag .top-nav__selection {
   z-index: 2;
-  overflow: visible;
+  overflow: hidden;
   background: transparent;
   box-shadow: var(--nav-pill-shadow-drag);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  backdrop-filter: blur(1.2px) saturate(140%);
+  -webkit-backdrop-filter: blur(1.2px) saturate(140%);
 }
 
 .top-nav__items--press .top-nav__selection-warp,
 .top-nav__items--slide .top-nav__selection-warp,
 .top-nav__items--drag .top-nav__selection-warp {
   opacity: 1;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .top-nav__items--press .top-nav__selection::before,
@@ -320,22 +322,53 @@ body {
   opacity: 1;
 }
 
-/* Filter the composited pill, not the warp alone. Filtering only the warp
-   paints a displaced copy while the real label still shows through. */
-html.nav-lens-ready .top-nav__items--press .top-nav__selection,
-html.nav-lens-ready .top-nav__items--slide .top-nav__selection,
-html.nav-lens-ready .top-nav__items--drag .top-nav__selection {
-  overflow: hidden;
-  filter: var(--lens-filter, none);
-}
-
 .top-nav__items--drag .top-nav__selection {
-  --pill-scale: 1.16;
+  --pill-scale: 1.52;
   transition: box-shadow 180ms ease, background-color 180ms ease;
 }
 
 .top-nav__items--drag {
-  --pill-scale: 1.16;
+  --pill-scale: 1.52;
+}
+
+/* The moving lens is painted on the body so it can refract the labels and
+   the page. The in-nav pill stays in place for hit geometry and hides once
+   that lens is covering it. */
+.nav-lens-portal {
+  position: fixed;
+  z-index: 140;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  background: transparent;
+  box-shadow: var(--nav-pill-shadow-drag);
+}
+
+.nav-lens-portal::before,
+.nav-lens-portal::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.nav-lens-portal::before {
+  background: var(--nav-pill-lens-sheen);
+}
+
+.nav-lens-portal::after {
+  padding: 1.5px;
+  background: var(--nav-pill-rim);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+html.nav-lens-ready .top-nav__selection[data-lens-portal="on"],
+html.nav-lens-ready .mobile-menu__selection[data-lens-portal="on"] {
+  opacity: 0;
 }
 
 .top-nav__items--drag a {
@@ -363,7 +396,14 @@ html.nav-lens-ready .top-nav__items--drag .top-nav__selection {
   html.nav-lens-ready .top-nav__items--press .top-nav__selection,
   html.nav-lens-ready .top-nav__items--slide .top-nav__selection,
   html.nav-lens-ready .top-nav__items--drag .top-nav__selection {
+    opacity: 1;
     filter: none;
+    backdrop-filter: blur(8px) saturate(120%);
+    -webkit-backdrop-filter: blur(8px) saturate(120%);
+  }
+
+  .nav-lens-portal {
+    display: none;
   }
 }
 
@@ -375,7 +415,9 @@ html.nav-lens-ready .top-nav__items--drag .top-nav__selection {
   display: inline-block;
   padding: 8px 14px;
   border-radius: 999px;
-  font-weight: 400;
+  font-weight: 700;
+  /* Styrene B only ships 400 and 500, so let the browser synthesize bold. */
+  font-synthesis: weight;
   letter-spacing: -0.01em;
   transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -1531,10 +1573,10 @@ html[data-theme="dark"] {
   --nav-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
   --nav-pill-bg: rgba(255, 255, 255, 0.11);
   --nav-pill-shadow: 0 1px 5px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  --nav-pill-shadow-drag: 0 8px 22px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  --nav-pill-lens-bg: rgba(28, 27, 25, 0.18);
-  --nav-pill-lens-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03) 44%, rgba(255, 255, 255, 0.1));
-  --nav-pill-rim: linear-gradient(145deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06) 40%, rgba(150, 190, 230, 0.22) 64%, rgba(255, 255, 255, 0.28));
+  --nav-pill-shadow-drag: 0 10px 24px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  --nav-pill-lens-bg: rgba(255, 255, 255, 0.03);
+  --nav-pill-lens-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.01) 46%, rgba(255, 255, 255, 0.05));
+  --nav-pill-rim: linear-gradient(145deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.06) 40%, rgba(150, 190, 230, 0.22) 64%, rgba(255, 255, 255, 0.24));
   --chip-border: rgba(236, 233, 225, 0.16);
   --chip-bg: rgba(255, 255, 255, 0.05);
   --chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 8px rgba(0, 0, 0, 0.25);
@@ -1598,10 +1640,10 @@ html[data-theme="dark"] {
     --nav-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
     --nav-pill-bg: rgba(255, 255, 255, 0.11);
     --nav-pill-shadow: 0 1px 5px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-    --nav-pill-shadow-drag: 0 8px 22px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-    --nav-pill-lens-bg: rgba(28, 27, 25, 0.18);
-    --nav-pill-lens-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03) 44%, rgba(255, 255, 255, 0.1));
-    --nav-pill-rim: linear-gradient(145deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06) 40%, rgba(150, 190, 230, 0.22) 64%, rgba(255, 255, 255, 0.28));
+    --nav-pill-shadow-drag: 0 10px 24px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+    --nav-pill-lens-bg: rgba(255, 255, 255, 0.03);
+    --nav-pill-lens-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.01) 46%, rgba(255, 255, 255, 0.05));
+    --nav-pill-rim: linear-gradient(145deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.06) 40%, rgba(150, 190, 230, 0.22) 64%, rgba(255, 255, 255, 0.24));
     --chip-border: rgba(236, 233, 225, 0.16);
     --chip-bg: rgba(255, 255, 255, 0.05);
     --chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 8px rgba(0, 0, 0, 0.25);
@@ -2366,24 +2408,26 @@ html.theme-switching *::after {
   .mobile-menu__list--press,
   .mobile-menu__list--slide,
   .mobile-menu__list--drag {
-    --pill-scale: 1.04;
+    --pill-scale: 1.08;
   }
 
   .mobile-menu__list--press .mobile-menu__selection,
   .mobile-menu__list--slide .mobile-menu__selection,
   .mobile-menu__list--drag .mobile-menu__selection {
     z-index: 2;
-    overflow: visible;
+    overflow: hidden;
     background: transparent;
     box-shadow: var(--nav-pill-shadow-drag);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    backdrop-filter: blur(1.2px) saturate(140%);
+    -webkit-backdrop-filter: blur(1.2px) saturate(140%);
   }
 
   .mobile-menu__list--press .mobile-menu__selection-warp,
   .mobile-menu__list--slide .mobile-menu__selection-warp,
   .mobile-menu__list--drag .mobile-menu__selection-warp {
     opacity: 1;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .mobile-menu__list--press .mobile-menu__selection::before,
@@ -2395,14 +2439,14 @@ html.theme-switching *::after {
     opacity: 1;
   }
 
-  html.nav-lens-ready .mobile-menu__list--press .mobile-menu__selection,
-  html.nav-lens-ready .mobile-menu__list--slide .mobile-menu__selection,
-  html.nav-lens-ready .mobile-menu__list--drag .mobile-menu__selection {
-    overflow: hidden;
-    filter: var(--lens-filter, none);
+  .mobile-menu__list--press .mobile-menu__selection,
+  .mobile-menu__list--slide .mobile-menu__selection,
+  .mobile-menu__list--drag .mobile-menu__selection {
+    border-radius: 999px;
   }
 
   .mobile-menu__list--drag .mobile-menu__selection {
+    --pill-scale: 1.16;
     transition: box-shadow 180ms ease, background-color 180ms ease;
   }
 
@@ -2419,7 +2463,8 @@ html.theme-switching *::after {
     border-radius: 16px;
     font-family: var(--font-curriculum);
     font-size: 17px;
-    font-weight: 500;
+    font-weight: 700;
+    font-synthesis: weight;
     letter-spacing: -0.01em;
     text-decoration: none;
     color: var(--text-secondary);
@@ -2432,7 +2477,7 @@ html.theme-switching *::after {
   }
 
   .mobile-menu a.active {
-    font-weight: 600;
+    font-weight: 700;
     color: var(--text-primary);
   }
 
@@ -2508,6 +2553,10 @@ html[data-theme="dark"] .mobile-menu {
   html.nav-lens-ready .mobile-menu__list--press .mobile-menu__selection,
   html.nav-lens-ready .mobile-menu__list--slide .mobile-menu__selection,
   html.nav-lens-ready .mobile-menu__list--drag .mobile-menu__selection {
+    opacity: 1;
+    border-radius: 16px;
     filter: none;
+    backdrop-filter: blur(8px) saturate(120%);
+    -webkit-backdrop-filter: blur(8px) saturate(120%);
   }
 }
