@@ -2182,7 +2182,7 @@ html.theme-switching *::after {
   }
 
   .mobile-menu .nav-glass-highlight {
-    border-radius: 999px;
+    border-radius: 16px;
   }
 
   .mobile-menu__list {
@@ -2192,10 +2192,9 @@ html.theme-switching *::after {
     margin: 0;
     padding: 0;
     display: flex;
-    flex-direction: row;
-    align-items: center;
+    flex-direction: column;
     gap: 2px;
-    touch-action: pan-y;
+    touch-action: pan-x;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
@@ -2211,11 +2210,11 @@ html.theme-switching *::after {
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    min-height: 40px;
-    padding: 8px 10px;
-    border-radius: 999px;
+    min-height: 46px;
+    padding: 0 16px;
+    border-radius: 16px;
     font-family: var(--font-curriculum);
-    font-size: 14px;
+    font-size: 17px;
     font-weight: 700;
     font-synthesis: weight;
     letter-spacing: -0.01em;

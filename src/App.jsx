@@ -516,12 +516,12 @@ function MobileMenu({ currentPage }) {
         <ul
           className="mobile-menu__list"
           role="tablist"
-          aria-orientation="horizontal"
+          aria-orientation="vertical"
           aria-label="Primary navigation"
           data-glass-host=""
           onDragStart={(event) => event.preventDefault()}
         >
-          {open && <GlassLens key={theme} value={currentPage} orientation="horizontal" />}
+          {open && <GlassLens key={theme} value={currentPage} orientation="vertical" />}
           {topNavItems.map((item) => {
             const selected = currentPage === item.page
             return (
