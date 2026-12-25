@@ -56,7 +56,10 @@
   --nav-glass-shadow: 0 4px 20px rgba(35, 34, 28, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.65);
   --nav-pill-bg: rgba(255, 255, 255, 0.72);
   --nav-pill-shadow: 0 1px 5px rgba(35, 34, 28, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.8);
-  --nav-pill-shadow-drag: 0 3px 12px rgba(35, 34, 28, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.95);
+  --nav-pill-shadow-drag: 0 8px 22px rgba(35, 34, 28, 0.16), 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  --nav-pill-lens-bg: rgba(255, 255, 255, 0.16);
+  --nav-pill-lens-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06) 42%, rgba(255, 255, 255, 0.22));
+  --nav-pill-rim: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.18) 38%, rgba(120, 170, 210, 0.28) 62%, rgba(255, 255, 255, 0.72));
   --chip-border: rgba(70, 65, 50, 0.24);
   --chip-bg: rgba(233, 232, 225, 0.48);
   --chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -1px 2px rgba(70, 65, 50, 0.04), 0 2px 8px rgba(35, 34, 28, 0.04);
@@ -203,10 +206,12 @@ body {
 .top-nav__glass .glass {
   display: flex !important;
   box-shadow: none !important;
+  overflow: visible !important;
 }
 
 .top-nav__glass .glass__warp {
-  opacity: 0.14;
+  opacity: 0.22;
+  border-radius: inherit;
 }
 
 .top-nav ul {
@@ -225,28 +230,112 @@ body {
   -webkit-touch-callout: none;
 }
 
+.top-nav__items > li:not(.top-nav__selection) {
+  position: relative;
+  z-index: 1;
+}
+
 .top-nav__selection {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: -1;
+  z-index: 0;
+  overflow: hidden;
   border-radius: 999px;
   pointer-events: none;
   background: var(--nav-pill-bg);
   box-shadow: var(--nav-pill-shadow);
   backdrop-filter: blur(8px) saturate(120%);
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
   transform: translate3d(var(--pill-x, 0px), var(--pill-y, 0px), 0) scale(var(--pill-scale, 1));
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), width 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), width 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.top-nav__selection-warp {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  opacity: 0;
+  background: var(--nav-pill-lens-bg);
+  backdrop-filter: blur(0.6px) saturate(160%);
+  -webkit-backdrop-filter: blur(0.6px) saturate(160%);
+}
+
+.top-nav__selection::before,
+.top-nav__selection::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.top-nav__selection::before {
+  background: var(--nav-pill-lens-sheen);
+}
+
+.top-nav__selection::after {
+  inset: 0;
+  padding: 1.4px;
+  background: var(--nav-pill-rim);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
 }
 
 .top-nav__items--press,
+.top-nav__items--slide,
 .top-nav__items--drag {
   --pill-scale: 1.08;
 }
 
+.top-nav__items--press .top-nav__selection,
+.top-nav__items--slide .top-nav__selection,
 .top-nav__items--drag .top-nav__selection {
-  transition: box-shadow 180ms ease;
+  z-index: 2;
+  overflow: visible;
+  background: transparent;
   box-shadow: var(--nav-pill-shadow-drag);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.top-nav__items--press .top-nav__selection-warp,
+.top-nav__items--slide .top-nav__selection-warp,
+.top-nav__items--drag .top-nav__selection-warp {
+  opacity: 1;
+}
+
+.top-nav__items--press .top-nav__selection::before,
+.top-nav__items--slide .top-nav__selection::before,
+.top-nav__items--drag .top-nav__selection::before,
+.top-nav__items--press .top-nav__selection::after,
+.top-nav__items--slide .top-nav__selection::after,
+.top-nav__items--drag .top-nav__selection::after {
+  opacity: 1;
+}
+
+/* Filter the composited pill, not the warp alone. Filtering only the warp
+   paints a displaced copy while the real label still shows through. */
+html.nav-lens-ready .top-nav__items--press .top-nav__selection,
+html.nav-lens-ready .top-nav__items--slide .top-nav__selection,
+html.nav-lens-ready .top-nav__items--drag .top-nav__selection {
+  overflow: hidden;
+  filter: var(--lens-filter, none);
+}
+
+.top-nav__items--drag .top-nav__selection {
+  --pill-scale: 1.16;
+  transition: box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.top-nav__items--drag {
+  --pill-scale: 1.16;
 }
 
 .top-nav__items--drag a {
@@ -254,12 +343,27 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .top-nav__selection {
+  .top-nav__selection,
+  .top-nav__selection::before,
+  .top-nav__selection::after {
     transition: none;
   }
 
-  .top-nav__items {
+  .top-nav__items,
+  .top-nav__items--press,
+  .top-nav__items--slide,
+  .top-nav__items--drag {
     --pill-scale: 1;
+  }
+
+  .top-nav__items--drag .top-nav__selection {
+    --pill-scale: 1;
+  }
+
+  html.nav-lens-ready .top-nav__items--press .top-nav__selection,
+  html.nav-lens-ready .top-nav__items--slide .top-nav__selection,
+  html.nav-lens-ready .top-nav__items--drag .top-nav__selection {
+    filter: none;
   }
 }
 
@@ -1427,7 +1531,10 @@ html[data-theme="dark"] {
   --nav-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
   --nav-pill-bg: rgba(255, 255, 255, 0.11);
   --nav-pill-shadow: 0 1px 5px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  --nav-pill-shadow-drag: 0 3px 12px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  --nav-pill-shadow-drag: 0 8px 22px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  --nav-pill-lens-bg: rgba(28, 27, 25, 0.18);
+  --nav-pill-lens-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03) 44%, rgba(255, 255, 255, 0.1));
+  --nav-pill-rim: linear-gradient(145deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06) 40%, rgba(150, 190, 230, 0.22) 64%, rgba(255, 255, 255, 0.28));
   --chip-border: rgba(236, 233, 225, 0.16);
   --chip-bg: rgba(255, 255, 255, 0.05);
   --chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 8px rgba(0, 0, 0, 0.25);
@@ -1491,7 +1598,10 @@ html[data-theme="dark"] {
     --nav-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
     --nav-pill-bg: rgba(255, 255, 255, 0.11);
     --nav-pill-shadow: 0 1px 5px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-    --nav-pill-shadow-drag: 0 3px 12px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    --nav-pill-shadow-drag: 0 8px 22px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    --nav-pill-lens-bg: rgba(28, 27, 25, 0.18);
+    --nav-pill-lens-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03) 44%, rgba(255, 255, 255, 0.1));
+    --nav-pill-rim: linear-gradient(145deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06) 40%, rgba(150, 190, 230, 0.22) 64%, rgba(255, 255, 255, 0.28));
     --chip-border: rgba(236, 233, 225, 0.16);
     --chip-bg: rgba(255, 255, 255, 0.05);
     --chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 8px rgba(0, 0, 0, 0.25);
@@ -2196,11 +2306,17 @@ html.theme-switching *::after {
   }
 
   /* Same liquid-glass selection pill as the desktop nav, sliding vertically. */
+  .mobile-menu__list > li:not(.mobile-menu__selection) {
+    position: relative;
+    z-index: 1;
+  }
+
   .mobile-menu__selection {
     position: absolute;
     top: 0;
     left: 0;
-    z-index: -1;
+    z-index: 0;
+    overflow: hidden;
     border-radius: 16px;
     pointer-events: none;
     background: var(--nav-pill-bg);
@@ -2208,17 +2324,86 @@ html.theme-switching *::after {
     backdrop-filter: blur(8px) saturate(120%);
     -webkit-backdrop-filter: blur(8px) saturate(120%);
     transform: translate3d(var(--pill-x, 0px), var(--pill-y, 0px), 0) scale(var(--pill-scale, 1));
-    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 180ms ease;
+  }
+
+  .mobile-menu__selection-warp {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    opacity: 0;
+    background: var(--nav-pill-lens-bg);
+    backdrop-filter: blur(0.6px) saturate(160%);
+    -webkit-backdrop-filter: blur(0.6px) saturate(160%);
+  }
+
+  .mobile-menu__selection::before,
+  .mobile-menu__selection::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+
+  .mobile-menu__selection::before {
+    background: var(--nav-pill-lens-sheen);
+  }
+
+  .mobile-menu__selection::after {
+    padding: 1.4px;
+    background: var(--nav-pill-rim);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
   }
 
   .mobile-menu__list--press,
+  .mobile-menu__list--slide,
   .mobile-menu__list--drag {
     --pill-scale: 1.04;
   }
 
+  .mobile-menu__list--press .mobile-menu__selection,
+  .mobile-menu__list--slide .mobile-menu__selection,
   .mobile-menu__list--drag .mobile-menu__selection {
-    transition: box-shadow 180ms ease;
+    z-index: 2;
+    overflow: visible;
+    background: transparent;
     box-shadow: var(--nav-pill-shadow-drag);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .mobile-menu__list--press .mobile-menu__selection-warp,
+  .mobile-menu__list--slide .mobile-menu__selection-warp,
+  .mobile-menu__list--drag .mobile-menu__selection-warp {
+    opacity: 1;
+  }
+
+  .mobile-menu__list--press .mobile-menu__selection::before,
+  .mobile-menu__list--slide .mobile-menu__selection::before,
+  .mobile-menu__list--drag .mobile-menu__selection::before,
+  .mobile-menu__list--press .mobile-menu__selection::after,
+  .mobile-menu__list--slide .mobile-menu__selection::after,
+  .mobile-menu__list--drag .mobile-menu__selection::after {
+    opacity: 1;
+  }
+
+  html.nav-lens-ready .mobile-menu__list--press .mobile-menu__selection,
+  html.nav-lens-ready .mobile-menu__list--slide .mobile-menu__selection,
+  html.nav-lens-ready .mobile-menu__list--drag .mobile-menu__selection {
+    overflow: hidden;
+    filter: var(--lens-filter, none);
+  }
+
+  .mobile-menu__list--drag .mobile-menu__selection {
+    transition: box-shadow 180ms ease, background-color 180ms ease;
   }
 
   .mobile-menu a.is-preview {
@@ -2307,11 +2492,22 @@ html[data-theme="dark"] .mobile-menu {
   .mobile-menu.is-open,
   .mobile-menu-button__icon span,
   .mobile-menu__selection,
+  .mobile-menu__selection::before,
+  .mobile-menu__selection::after,
   .mobile-menu a {
     transition: none;
   }
 
-  .mobile-menu__list {
+  .mobile-menu__list,
+  .mobile-menu__list--press,
+  .mobile-menu__list--slide,
+  .mobile-menu__list--drag {
     --pill-scale: 1;
+  }
+
+  html.nav-lens-ready .mobile-menu__list--press .mobile-menu__selection,
+  html.nav-lens-ready .mobile-menu__list--slide .mobile-menu__selection,
+  html.nav-lens-ready .mobile-menu__list--drag .mobile-menu__selection {
+    filter: none;
   }
 }

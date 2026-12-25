@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import LiquidGlass from 'liquid-glass-react'
 import './App.css'
 import Blog, { postPath } from './Blog'
+import { mountNavLens } from './nav-lens.js'
 import { themeToggleHtml } from './theme-toggle.mjs'
 
 const topNavItems = [
@@ -354,8 +355,8 @@ function NavigationGlass({ children }) {
   // The glass library reads browser APIs while rendering; keep the static nav usable.
   if (!isClient) return <div className="top-nav__glass" style={{ padding: '6px' }}>{children}</div>
   return (
-    <LiquidGlass displacementScale={24} blurAmount={0.12} saturation={110}
-      aberrationIntensity={0.3} elasticity={0} cornerRadius={999} padding="6px"
+    <LiquidGlass displacementScale={36} blurAmount={0.1} saturation={118}
+      aberrationIntensity={0.45} elasticity={0} cornerRadius={999} padding="6px"
       overLight className="top-nav__glass">
       {children}
     </LiquidGlass>
@@ -368,7 +369,17 @@ function TopNavigation({ currentPage }) {
   const pillRef = useRef(null)
   const gestureRef = useRef(null)
   const suppressClick = useRef(false)
+  const slideTimer = useRef(0)
   const [mode, setMode] = useState('idle')
+
+  const markSliding = useCallback(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    window.clearTimeout(slideTimer.current)
+    setMode('slide')
+    slideTimer.current = window.setTimeout(() => {
+      setMode((current) => (current === 'slide' ? 'idle' : current))
+    }, 360)
+  }, [])
 
   const placePill = useCallback((link) => {
     if (!link || !pillRef.current || !listRef.current) return
@@ -400,6 +411,14 @@ function TopNavigation({ currentPage }) {
     }
   }, [currentPage, alignSelected, isClient])
 
+  useLayoutEffect(() => mountNavLens(pillRef.current, 'nav-lens-desktop'), [isClient])
+
+  useLayoutEffect(() => {
+    if (pillRef.current) pillRef.current.dataset.lens = mode
+  }, [mode, isClient])
+
+  useEffect(() => () => window.clearTimeout(slideTimer.current), [])
+
   function navigate(item) {
     window.location.assign(item.page === 'home' ? '#' : item.href)
   }
@@ -413,6 +432,7 @@ function TopNavigation({ currentPage }) {
 
   function startPress(event) {
     if (gestureRef.current || event.button !== 0 || !event.isPrimary || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    window.clearTimeout(slideTimer.current)
     suppressClick.current = false
     const link = event.target.closest('a')
     if (!link) return
@@ -508,7 +528,9 @@ function TopNavigation({ currentPage }) {
             links[(index + step + links.length) % links.length].focus()
           }}
         >
-          <li ref={pillRef} className="top-nav__selection" aria-hidden="true" />
+          <li ref={pillRef} className="top-nav__selection" aria-hidden="true" data-lens="idle">
+            <span className="top-nav__selection-warp" />
+          </li>
           {topNavItems.map((item) => (
             <li key={item.label}>
               <a
@@ -520,6 +542,7 @@ function TopNavigation({ currentPage }) {
                   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
                   event.preventDefault()
                   placePill(event.currentTarget)
+                  markSliding()
                   navigate(item)
                 }}
               >
@@ -543,6 +566,16 @@ function MobileMenu({ currentPage }) {
   const pillRef = useRef(null)
   const gestureRef = useRef(null)
   const suppressClick = useRef(false)
+  const slideTimer = useRef(0)
+
+  const markSliding = useCallback(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    window.clearTimeout(slideTimer.current)
+    setMode('slide')
+    slideTimer.current = window.setTimeout(() => {
+      setMode((current) => (current === 'slide' ? 'idle' : current))
+    }, 360)
+  }, [])
 
   const placePill = useCallback((link) => {
     if (!link || !pillRef.current || !listRef.current) return
@@ -574,6 +607,17 @@ function MobileMenu({ currentPage }) {
       observer.disconnect()
     }
   }, [open, currentPage, alignSelected])
+
+  useLayoutEffect(() => {
+    if (!open) return undefined
+    return mountNavLens(pillRef.current, 'nav-lens-mobile')
+  }, [open])
+
+  useLayoutEffect(() => {
+    if (pillRef.current) pillRef.current.dataset.lens = mode
+  }, [mode, open])
+
+  useEffect(() => () => window.clearTimeout(slideTimer.current), [])
 
   useEffect(() => {
     if (!open) return undefined
@@ -628,6 +672,7 @@ function MobileMenu({ currentPage }) {
 
   function startPress(event) {
     if (gestureRef.current || event.button !== 0 || !event.isPrimary || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    window.clearTimeout(slideTimer.current)
     suppressClick.current = false
     const link = event.target.closest('a')
     if (!link) return
@@ -724,7 +769,9 @@ function MobileMenu({ currentPage }) {
             }
           }}
         >
-          <li ref={pillRef} className="mobile-menu__selection" aria-hidden="true" />
+          <li ref={pillRef} className="mobile-menu__selection" aria-hidden="true" data-lens="idle">
+            <span className="mobile-menu__selection-warp" />
+          </li>
           {topNavItems.map((item, index) => {
             const active = currentPage === item.page
             return (
@@ -739,6 +786,7 @@ function MobileMenu({ currentPage }) {
                     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
                     event.preventDefault()
                     placePill(event.currentTarget)
+                    markSliding()
                     navigate(item)
                   }}
                 >
