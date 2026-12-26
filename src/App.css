@@ -253,9 +253,7 @@ body {
   display: inline-block;
   padding: 8px 14px;
   border-radius: 999px;
-  font-weight: 700;
-  /* Styrene B only ships 400 and 500, so let the browser synthesize bold. */
-  font-synthesis: weight;
+  font-weight: 600;
   letter-spacing: -0.01em;
   transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -2146,8 +2144,7 @@ html.theme-switching *::after {
     border-radius: 16px;
     font-family: var(--font-curriculum);
     font-size: 17px;
-    font-weight: 700;
-    font-synthesis: weight;
+    font-weight: 600;
     letter-spacing: -0.01em;
     text-decoration: none;
     color: var(--text-secondary);
@@ -2160,7 +2157,7 @@ html.theme-switching *::after {
   }
 
   .mobile-menu a.active {
-    font-weight: 700;
+    font-weight: 600;
     color: var(--text-primary);
   }
 
