@@ -3,15 +3,25 @@ import { flushSync } from 'react-dom'
 import LiquidGlass from 'liquid-glass-react'
 import { revealEntries } from './entryMotion'
 import './App.css'
-import Blog, { postPath, couplePostPath, skyfallPostPath } from './Blog'
+import Blog from './Blog'
 import { GlassLens } from './components/liquid-glass/glass-lens'
 import { applySiteTheme, useResolvedTheme } from './theme'
+import {
+  BLOG_PATH,
+  EXPERIENCE_PATH,
+  HOME_PATH,
+  MISC_PATH,
+  applyPageMeta,
+  currentPage,
+  navigateTo,
+  subscribeToNavigation,
+} from './routes'
 
 const topNavItems = [
-  { href: './', label: 'Home', page: 'home' },
-  { href: '#/experience', label: 'Experience', page: 'experience' },
-  { href: '#/blog', label: 'Blog', page: 'blog' },
-  { href: '#/misc', label: 'Misc', page: 'misc' },
+  { href: HOME_PATH, label: 'Home', page: 'home' },
+  { href: EXPERIENCE_PATH, label: 'Experience', page: 'experience' },
+  { href: BLOG_PATH, label: 'Blog', page: 'blog' },
+  { href: MISC_PATH, label: 'Misc', page: 'misc' },
 ]
 
 const leedsHonoursCertificateUrl =
@@ -329,32 +339,9 @@ const socialItems = [
   },
 ]
 
-function getPageFromHash() {
-  if (typeof window === 'undefined') return 'home'
-  if (window.location.hash === postPath) return 'post'
-  if (window.location.hash === couplePostPath) return 'couple-post'
-  if (window.location.hash === skyfallPostPath || window.location.hash === '#/blog/bilingual-lora') return 'skyfall-post'
-  if (window.location.hash === '#/blog') return 'blog'
-  if (window.location.hash === '#/misc') return 'misc'
-  if (window.location.hash === '#/experience') return 'experience'
-  if (window.location.hash === '#education') return 'experience'
-  if (window.location.hash === '#experience') return 'experience'
-  return 'home'
-}
-
-function subscribeToNavigation(onChange) {
-  // Fragment navigation can fire popstate before the queued hashchange.
-  window.addEventListener('popstate', onChange)
-  window.addEventListener('hashchange', onChange)
-  return () => {
-    window.removeEventListener('popstate', onChange)
-    window.removeEventListener('hashchange', onChange)
-  }
-}
-
 function useNavigationPage() {
   // The lens follows the destination even while the previous page fades out.
-  const page = useSyncExternalStore(subscribeToNavigation, getPageFromHash, getPageFromHash)
+  const page = useSyncExternalStore(subscribeToNavigation, currentPage, currentPage)
   return page === 'post' || page === 'couple-post' || page === 'skyfall-post' ? 'blog' : page
 }
 
@@ -467,7 +454,7 @@ function TopNavigation() {
   const theme = useResolvedTheme()
 
   function navigate(item) {
-    window.location.assign(item.page === 'home' ? '#' : item.href)
+    navigateTo(item.href)
   }
 
   return (
@@ -549,18 +536,18 @@ function MobileMenu() {
     const onDesktop = (event) => { if (event.matches) close() }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
-    window.addEventListener('hashchange', close)
+    const unsubscribe = subscribeToNavigation(close)
     desktop.addEventListener('change', onDesktop)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('hashchange', close)
+      unsubscribe()
       desktop.removeEventListener('change', onDesktop)
     }
   }, [open])
 
   function navigate(item) {
-    window.location.assign(item.page === 'home' ? '#' : item.href)
+    navigateTo(item.href)
   }
 
   return (
@@ -1131,7 +1118,7 @@ function ContactItem({ item }) {
 }
 
 function App() {
-  const [page, setPage] = useState(getPageFromHash)
+  const [page, setPage] = useState(currentPage)
   const contentRef = useRef(null)
   const isExperiencePage = page === 'experience'
   const isMiscPage = page === 'misc'
@@ -1144,19 +1131,23 @@ function App() {
   }, [page])
 
   useEffect(() => {
-    let currentPage = getPageFromHash()
-    let destination = currentPage
+    applyPageMeta()
+  }, [page])
+
+  useEffect(() => {
+    let current = currentPage()
+    let destination = current
     let animation
 
     const changeContent = async () => {
-      const nextPage = getPageFromHash()
+      const nextPage = currentPage()
       if (nextPage === destination) return
       destination = nextPage
 
       const content = contentRef.current
       const { opacity, transform } = getComputedStyle(content)
       animation?.cancel()
-      if (nextPage === currentPage) return
+      if (nextPage === current) return
 
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       if (!reducedMotion) {
@@ -1173,7 +1164,8 @@ function App() {
       }
 
       flushSync(() => setPage(nextPage))
-      currentPage = nextPage
+      current = nextPage
+      applyPageMeta()
       window.scrollTo({ top: 0, behavior: 'instant' })
       animation?.cancel()
       if (reducedMotion) {

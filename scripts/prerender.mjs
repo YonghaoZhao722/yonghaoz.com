@@ -1,9 +1,10 @@
 // Post-build step: writes crawler-readable static HTML (no JS needed) into dist/.
-// - renders the actual React home page into dist/index.html #root
+// - renders each React app route into path HTML so GitHub Pages can serve it
 // - generates dist/papers/<slug>/index.html with citation_* tags + ScholarlyArticle JSON-LD
 // - generates dist/sitemap.xml
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { SITE, person, papers, profile } from './site-data.mjs'
+import { PRERENDER_PATHS, applyMetaToHtml } from '../src/routes.js'
 import { themeToggleHtml, themeInitScript, themeColorMetas } from '../src/theme-toggle.mjs'
 import { createServer } from 'vite'
 import { createElement } from 'react'
@@ -313,22 +314,41 @@ function profilePage() {
 }
 
 
-async function homeStatic() {
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
-  try {
-    const { default: App } = await server.ssrLoadModule('/src/App.jsx')
-    return renderToString(createElement(App))
-  } finally {
-    await server.close()
-  }
+async function renderApp(server, pathname) {
+  globalThis.__YONGHAO_PATH__ = pathname
+  const { default: App } = await server.ssrLoadModule('/src/App.jsx')
+  return renderToString(createElement(App))
 }
 
-let index = await readFile(new URL('index.html', dist), 'utf8')
-if (!index.includes('<div id="root"></div>')) throw new Error('root div not found')
-const homeHtml = await homeStatic()
-index = index.replace('<div id="root"></div>', () => `<div id="root">${homeHtml}</div>`)
-index = index.replace('</head>', `  ${jsonLd(websiteLd)}\n  ${jsonLd(personLd)}\n  </head>`)
-await writeFile(new URL('index.html', dist), index)
+async function writeSpaHtml(routePath, html) {
+  if (routePath === '/') {
+    await writeFile(new URL('index.html', dist), html)
+    return
+  }
+  const rel = routePath.slice(1)
+  await mkdir(new URL(`${rel}/`, dist), { recursive: true })
+  // GitHub Pages serves `blog.html` at `/blog` and `blog/index.html` at `/blog/`.
+  await writeFile(new URL(`${rel}.html`, dist), html)
+  await writeFile(new URL(`${rel}/index.html`, dist), html)
+}
+
+const template = await readFile(new URL('index.html', dist), 'utf8')
+if (!template.includes('<div id="root"></div>')) throw new Error('root div not found')
+
+const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
+try {
+  for (const routePath of PRERENDER_PATHS) {
+    const appHtml = await renderApp(server, routePath)
+    let page = template.replace('<div id="root"></div>', () => `<div id="root">${appHtml}</div>`)
+    page = applyMetaToHtml(page, routePath)
+    if (routePath === '/') {
+      page = page.replace('</head>', `  ${jsonLd(websiteLd)}\n  ${jsonLd(personLd)}\n  </head>`)
+    }
+    await writeSpaHtml(routePath, page)
+  }
+} finally {
+  await server.close()
+}
 
 for (const p of papers) {
   const dir = new URL(`papers/${p.slug}/`, dist)
@@ -341,6 +361,16 @@ await mkdir(aboutDir, { recursive: true })
 await writeFile(new URL('index.html', aboutDir), profilePage())
 
 const today = new Date().toISOString().slice(0, 10)
-const urls = ['/', ...papers.map((p) => `/papers/${p.slug}/`), '/about/yonghao-zhao/']
-await writeFile(new URL('sitemap.xml', dist), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`)
-console.log(`prerender: index + ${papers.length} paper pages + about + sitemap`)
+const urls = [
+  '/',
+  '/experience',
+  '/misc',
+  '/blog',
+  '/blog/bilingual-skyfall-stt-and-lora',
+  '/blog/couple-implementation-notes',
+  '/blog/automation-moves-at-the-speed-of-verification',
+  ...papers.map((p) => `/papers/${p.slug}/`),
+  '/about/yonghao-zhao/',
+]
+await writeFile(new URL('sitemap.xml', dist), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u === '/' ? '/' : u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`)
+console.log(`prerender: ${PRERENDER_PATHS.length} app pages + ${papers.length} paper pages + about + sitemap`)
