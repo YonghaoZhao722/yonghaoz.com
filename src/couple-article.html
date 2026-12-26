@@ -1,0 +1,372 @@
+<p class="post-intro">
+  These notes describe the spatial registration, coupling updates, sparse
+  transport, and evaluation protocols documented in the COUPLE paper and
+  technical supplement. The emphasis is on how these components interact and on
+  the distinction between a shared representation and an explicit cell
+  correspondence.
+</p>
+<details class="article-contents">
+  <summary>Contents</summary>
+  <ol>
+    <li><a href="#registration">Spatial registration</a></li>
+    <li><a href="#objective">CFGW objective</a></li>
+    <li><a href="#updates">Coupling updates</a></li>
+    <li><a href="#sparse-sinkhorn">Sparse transport</a></li>
+    <li><a href="#whole-slide">Whole-slide routes</a></li>
+    <li><a href="#evaluation">Evaluation metrics</a></li>
+    <li>
+      <a href="#supplementary-figures">Supplementary figures</a>
+    </li>
+    <li><a href="#limits">Limitations</a></li>
+  </ol>
+</details>
+<section id="registration">
+  <h2>Spatial registration defines the candidate support</h2>
+  <p>
+    The two modalities provide different molecular measurements and are acquired
+    in different coordinate systems. COUPLE first estimates a coarse rigid
+    transform by minimizing a symmetric Chamfer distance on a coordinate
+    subsample. It then applies that transform to every cell. The registered
+    coordinates define each cell’s admissible cross-modal neighborhood.
+  </p>
+  <p>
+    This neighborhood is fixed during training. A candidate outside it receives
+    no transport mass, so a true partner excluded at this stage cannot be
+    recovered by later embedding updates. Registration therefore determines
+    which matches remain possible; the learned representation determines how
+    mass is distributed among the candidates.
+  </p>
+  <figure class="sf-figure">
+    <div class="sf-plot">
+      <div class="sf-plot-head">
+        <strong>From spatial filtering to transport</strong><span>Paper · Figure 2</span>
+      </div>
+      <div class="couple-stages" role="group" aria-label="Highlight a panel">
+        <button type="button" aria-pressed="false" data-note="Registration brings both sections into one coordinate frame. Nearby cells become possible matches.">Spatial filter</button>
+        <button type="button" aria-pressed="false" data-note="Each source cell keeps a limited set of nearby candidates. All other pairs receive zero weight.">Candidates</button>
+        <button type="button" aria-pressed="false" data-note="The candidate set stays fixed while the learned embeddings change the weight of each link.">Training</button>
+        <button type="button" aria-pressed="false" data-note="Dense transport stores a weight for every source–target pair, including distant cells.">Dense OT</button>
+      </div>
+      <img
+        src="/couple/images/sparse-transport.webp"
+        width="2200"
+        height="848"
+        alt="Spatial filtering, candidate-sparse transport, and dense transport compared in COUPLE Figure 2."
+      />
+    </div>
+    <figcaption aria-live="polite">
+      Spatial filtering limits which cells can match. Training updates the weights of the remaining links.
+    </figcaption>
+  </figure>
+  <p>
+    The P22 preprocessing in the supplement illustrates why a shared coordinate
+    frame matters. Its sections are rotated by approximately 90 degrees. The
+    H3K27ac section is transformed by
+    <span class="math">(x,y)\mapsto(y,-x)</span> and recentered onto the source
+    centroid before spatial candidates are formed. All evaluated methods receive
+    these same registered coordinates.
+  </p>
+  <p class="source-note">
+    Sources: main paper §2.2; technical supplement §B.2.
+  </p>
+</section>
+<figure class="sf-figure">
+  <div class="sf-plot">
+    <div class="sf-plot-head">
+      <strong>How COUPLE learns a shared representation</strong><span>Method overview</span>
+    </div>
+    <a
+      href="/couple/images/method.svg"
+      target="_blank"
+      rel="noopener"
+      aria-label="Open COUPLE method diagram"
+      ><img
+        src="/couple/images/method.svg"
+        width="2016"
+        height="842"
+        alt="COUPLE method: graph-attention embeddings, coupling initialization, and coupling-guided learning."
+    /></a>
+  </div>
+  <figcaption>Each encoder learns from its own measurements and from the links between the two sections.</figcaption>
+</figure>
+<section id="objective">
+  <h2>The coupling supplies soft contrastive targets</h2>
+  <p>
+    Each modality is encoded by its own graph-attention autoencoder.
+    Reconstruction keeps the embeddings informative about the original molecular
+    measurements. The current transport plan supplies a distribution of
+    potential counterparts for each cell, rather than one hard pseudo-pair.
+  </p>
+  <span class="math" data-display="true"
+    >\begin{aligned}\mathcal{L}_{\mathrm{con}}^{\mathcal{X}\to\mathcal{Y}}={}&amp;-\sum_i\sum_j
+    \bar
+    T_{ij}\frac{s_{ij}}{\tau}\\&amp;+\beta\sum_i\log\sum_j\exp(s_{ij}/\tau)\end{aligned}</span
+  >
+  <p>
+    Here,
+    <span class="math"
+      >s_{ij}=-\lVert\mathbf z_i^{\mathcal X}-\mathbf z_j^{\mathcal
+      Y}\rVert^2</span
+    >, <span class="math">\bar{\mathbf T}</span> is the row-normalized coupling,
+    <span class="math">\tau</span> is the contrastive temperature, and
+    <span class="math">\beta</span> weights the repulsive term. The complete
+    contrastive loss sums both matching directions. The attractive term pulls a
+    cell toward its coupling-weighted counterparts; the log-sum-exp term
+    provides repulsion.
+  </p>
+  <p>
+    CFGW combines this term with an embedding Gromov–Wasserstein loss, which
+    compares intra-modality distances under the same coupling. The overall
+    training objective is
+  </p>
+  <span class="math" data-display="true"
+    >\begin{aligned}\mathcal L={}&amp;\mathcal
+    L_{\mathrm{recon}}\\&amp;+(1-\alpha)\mathcal L_{\mathrm{con}}+\alpha\mathcal
+    L_{\mathrm{embGW}}\end{aligned}</span
+  >
+  <p>
+    The supplement states the transport-cost limit for a fixed coupling: with
+    <span class="math">\beta=0</span>, the contrastive attraction becomes
+    <span class="math">\tau^{-1}\langle\bar{\mathbf T},\mathbf D\rangle</span>.
+    This explains the connection to the linear term of optimal transport. The
+    full model retains reconstruction and, according to its benchmark
+    configuration, the contrastive and structural terms.
+  </p>
+  <p class="source-note">
+    Sources: main paper §2.3–2.4, Eqs. (2)–(5); technical supplement §A.
+  </p>
+</section>
+<section id="updates">
+  <h2>What changes during coupling re-estimation</h2>
+  <p>
+    The initial coupling is obtained from the registered geometry. Once the
+    embeddings are informative, an entropic transport solve uses their
+    cross-modal squared distances to obtain a new plan. That plan supplies the
+    targets for subsequent representation updates.
+  </p>
+  <ol>
+    <li>
+      Construct spatial graphs and the fixed admissible cross-modal support.
+    </li>
+    <li>Initialize a geometry-based coupling and warm up reconstruction.</li>
+    <li>Update the encoders with reconstruction and coupling-guided losses.</li>
+    <li>
+      At the configured interval, re-estimate the coupling from the current
+      embeddings within the admissible support.
+    </li>
+  </ol>
+  <p>
+    The spatial support and the transport weights play different roles. The
+    first limits the search to spatially plausible matches; the second changes
+    as the learned features change. Holding the initial weights fixed removes
+    this feedback, even though the admissible neighborhood is unchanged.
+  </p>
+  <p class="source-note">
+    Sources: main paper §2.4 and Table 2; technical supplement §D and §F.
+  </p>
+</section>
+<section id="sparse-sinkhorn">
+  <h2>Candidate-sparse Sinkhorn and memory</h2>
+  <p>
+    A dense plan has one entry for every source–target pair. COUPLE instead
+    stores up to <span class="math">\kappa</span> candidates for each of
+    <span class="math">n</span> source cells, within the registered spatial
+    support. Sinkhorn updates operate on these candidate costs. Column
+    normalization uses a scatter-based log-sum-exp over the shared target index,
+    so target normalization does not require a dense matrix.
+  </p>
+  <span class="math" data-display="true"
+    >\begin{aligned}\text{Dense support: }&amp;\quad\mathcal
+    O(nm)\\\text{Candidate support: }&amp;\quad\mathcal
+    O(n\kappa)\end{aligned}</span
+  >
+  <p>
+    The distinction concerns what the solver stores and returns. Gradient
+    checkpointing can reduce stored activations, and chunking can reduce
+    temporary tensors; neither changes the size of a dense output plan.
+    Candidate restriction changes the plan’s support itself.
+  </p>
+  <figure class="sf-figure">
+    <div class="sf-plot">
+      <div class="sf-plot-head">
+        <strong>Storage for transport weights</strong><span>Float32 · logarithmic scale</span>
+      </div>
+      <div class="couple-storage">
+        <div class="couple-scale" aria-hidden="true">
+          <span>100 MB</span><span>1 GB</span><span>10 GB</span><span>100 GB</span><span>1 TB</span>
+        </div>
+        <div class="couple-plan">
+          <span>Dense <small>400k × 270k cells · 108 billion entries</small></span>
+          <span class="couple-ruler" style="--mb:432000" aria-hidden="true"></span>
+          <strong>432 GB</strong>
+        </div>
+        <div class="couple-plan">
+          <span>Candidate-sparse <small>400k × 128 candidates · 51.2 million entries</small></span>
+          <span class="couple-ruler" style="--mb:204.8" aria-hidden="true"></span>
+          <strong>204.8 MB</strong>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      At four bytes per weight, the dense plan needs about 2,109 times as much storage.
+      These estimates use decimal units and exclude indices, features, costs, gradients and activations.
+    </figcaption>
+  </figure>
+  <figure class="sf-figure">
+    <div class="sf-plot">
+      <div class="sf-plot-head">
+        <strong>Peak GPU memory during training</strong><span>Measured · GB</span>
+      </div>
+      <img
+        src="/couple/images/memory.webp"
+        width="2200"
+        height="1201"
+        alt="Measured memory scaling and COUPLE memory decomposition from Figure 3."
+      />
+    </div>
+    <figcaption>
+      These curves report measured peak GPU memory, including the components of
+      the training procedure.
+    </figcaption>
+  </figure>
+  <p>
+    Within the sparse formulation, graph-attention activations account for most
+    of the measured memory. The whole-slide models therefore also use gradient
+    checkpointing. The supplement treats checkpointing and chunked reductions as
+    standard implementation measures.
+  </p>
+  <p class="source-note">
+    Sources: main paper §2.4 and §3.4; technical supplement §H.
+  </p>
+</section>
+<section id="whole-slide">
+  <h2>Inductive transfer and whole-slide training</h2>
+  <p>
+    The paper evaluates two routes to complete sections. Inductive transfer
+    trains an encoder on a representative subsample, freezes it, and applies it
+    to all cells. Whole-slide training optimizes the encoder on the complete
+    sections from the start.
+  </p>
+  <figure class="sf-figure">
+    <div class="sf-plot">
+      <div class="sf-plot-head">
+        <strong>Label agreement on full sections</strong><span>Score · 0 to 1</span>
+      </div>
+      <table class="couple-scores" aria-label="Full-slice label agreement">
+        <thead>
+          <tr><th>Pair</th><th>Training route</th><th>CI</th><th>Balanced CI</th></tr>
+        </thead>
+        <tbody>
+          <tr><th rowspan="2" scope="rowgroup">COAD</th><th scope="row">Inductive transfer</th><td>0.621</td><td>0.195</td></tr>
+          <tr><th scope="row">Whole-slide</th><td>0.639</td><td>0.241</td></tr>
+        </tbody>
+        <tbody>
+          <tr><th rowspan="2" scope="rowgroup">OV</th><th scope="row">Inductive transfer</th><td>0.821</td><td>0.199</td></tr>
+          <tr><th scope="row">Whole-slide</th><td>0.799</td><td>0.195</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <figcaption>Whole-slide training raises both scores for COAD and lowers both for OV. Supplementary Table 7.</figcaption>
+  </figure>
+  <p>
+    The supplement reports roughly fifty times the compute for whole-slide
+    training and recommends inductive transfer as the default when a
+    representative subsample is available. Training feasibility at full
+    resolution does not establish that full-slide training is preferable for
+    every dataset.
+  </p>
+  <p class="source-note">
+    Sources: main paper §3.5; technical supplement §G, Table 7.
+  </p>
+</section>
+<section id="evaluation">
+  <h2>Reading the alignment metrics</h2>
+  <p>
+    The evaluation distinguishes label agreement, correspondence retrieval, and
+    representation quality. These quantities answer different questions and
+    should be read with the evaluation pool and matching procedure specified.
+  </p>
+  <dl>
+    <dt>CI and balanced CI</dt>
+    <dd>
+      CI measures whether the transferred cell-type or region label agrees with
+      the cell’s own label. Balanced CI averages this agreement across classes
+      so that a large class does not dominate the score. Real cross-modal pairs
+      use these label-level proxies because exact cell identities are not
+      available.
+    </dd>
+    <dt>Coupling Top-k</dt>
+    <dd>
+      A cell is counted as retrieved when its known partner is among the
+      highest-weighted entries of the transport plan. Main-text perturbation
+      results use the 13.5k-cell in-sample pool. Exact full-slice correspondence
+      is a separate setting.
+    </dd>
+    <dt>Embedding Top-k and FOSCTTM</dt>
+    <dd>
+      These use distances in the shared representation. The supplement’s
+      full-slice comparison of inductive and whole-slide routes reports
+      embedding Top-k. FOSCTTM measures the fraction of samples closer than the
+      true match, with lower values indicating better retrieval geometry.
+    </dd>
+  </dl>
+  <p>
+    Candidate recall also bounds what a sparse plan can retrieve. A true partner
+    outside the spatial support cannot be assigned positive transport mass. The
+    robustness analysis therefore interprets full-slice exact matching in terms
+    of both candidate coverage and ranking within that support.
+  </p>
+  <p class="source-note">
+    Sources: main paper §3.1 and §3.5; technical supplement §E–§G.
+  </p>
+</section>
+<section id="supplementary-figures">
+  <h2>Additional alignment visualizations</h2>
+  <p>
+    The supplementary figure extends the main-text examples to COAD, OV, P22
+    RNA–H3K27ac, and three perturbation levels on Xenium RCC. Each column shows
+    a different method using the same registered sections, with at most 1,500
+    links per panel.
+  </p>
+  <figure class="sf-figure">
+    <div class="sf-plot">
+      <div class="sf-plot-head">
+        <strong>Alignment across six methods</strong><span>Supplement · Figure 1</span>
+      </div>
+      <a href="/couple/images/supp-all.webp" target="_blank" rel="noopener"
+        ><img
+          src="/couple/images/supp-all.webp"
+          width="2250"
+          height="1557"
+          alt="Supplementary Figure 1 with six datasets or perturbation levels and six compared methods."
+      /></a>
+    </div>
+    <figcaption>
+      In the first five rows, linked target cells take the label color of their
+      source cells. The final row follows source cluster 6_1 in red and its
+      linked targets in blue.
+    </figcaption>
+  </figure>
+  <p>
+    These figures make spatial placement and coverage inspectable. They
+    complement the quantitative tables; they do not provide independent
+    cell-level ground truth for the real modality pairs.
+  </p>
+  <p class="source-note">Source: technical supplement §C.</p>
+</section>
+<section id="limits">
+  <h2>Scope and limitations</h2>
+  <p>
+    The spatial prior makes candidate sparsity practical, but it also creates
+    the method’s principal restriction: an excluded true partner cannot be
+    recovered. Coupling re-estimation is most useful when the initial
+    geometry-based plan leaves room for improvement. On real tissue sections,
+    evaluation remains limited to available annotation-level proxies.
+  </p>
+  <p>
+    The implementation choices above are documented in the manuscript and
+    supplement. These notes do not add new experiments or infer unreported
+    speedups.
+  </p>
+  <p class="source-note">Source: technical supplement §I.</p>
+</section>

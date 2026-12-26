@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import LiquidGlass from 'liquid-glass-react'
+import { revealEntries } from './entryMotion'
 import './App.css'
-import Blog, { postPath } from './Blog'
+import Blog, { postPath, couplePostPath, skyfallPostPath } from './Blog'
 import { themeToggleHtml } from './theme-toggle.mjs'
 
 const topNavItems = [
@@ -330,6 +331,8 @@ const socialItems = [
 function getPageFromHash() {
   if (typeof window === 'undefined') return 'home'
   if (window.location.hash === postPath) return 'post'
+  if (window.location.hash === couplePostPath) return 'couple-post'
+  if (window.location.hash === skyfallPostPath || window.location.hash === '#/blog/bilingual-lora') return 'skyfall-post'
   if (window.location.hash === '#/blog') return 'blog'
   if (window.location.hash === '#/misc') return 'misc'
   if (window.location.hash === '#/experience') return 'experience'
@@ -1264,6 +1267,13 @@ function App() {
   const isExperiencePage = page === 'experience'
   const isMiscPage = page === 'misc'
 
+  useLayoutEffect(() => {
+    if (!['home', 'experience', 'misc'].includes(page)) return
+    revealEntries(contentRef.current,
+      '.profile-block, #about > *, .home-section h2, main h2, .news-item, .pub-item, .timeline-item, .misc-item, .section-divider, .site-footer'
+    )
+  }, [page])
+
   useEffect(() => {
     let currentPage = getPageFromHash()
     let animation
@@ -1327,16 +1337,16 @@ function App() {
       <div className="top-nav-halo" aria-hidden="true" />
       <span className="theme-toggle-slot" dangerouslySetInnerHTML={{ __html: themeToggleHtml }} />
 
-      <MobileMenu currentPage={page === 'post' ? 'blog' : page} />
+      <MobileMenu currentPage={page === 'post' || page === 'couple-post' || page === 'skyfall-post' ? 'blog' : page} />
 
       <div className="site-shell">
-        <TopNavigation currentPage={page === 'post' ? 'blog' : page} />
+        <TopNavigation currentPage={page === 'post' || page === 'couple-post' || page === 'skyfall-post' ? 'blog' : page} />
 
         <div ref={contentRef}>
-        {page === 'blog' || page === 'post' ? (
-          <Blog isPost={page === 'post'} />
+        {page === 'blog' || page === 'post' || page === 'couple-post' || page === 'skyfall-post' ? (
+          <Blog isPost={page === 'post'} isCouplePost={page === 'couple-post'} isSkyfallPost={page === 'skyfall-post'} />
         ) : isMiscPage ? (
-          <div className="layout-grid layout-grid--full">
+          <div key={page} className="layout-grid layout-grid--full">
             <main>
               <section id="honors">
                 <h2>Honors &amp; Awards</h2>
@@ -1356,7 +1366,7 @@ function App() {
             </main>
           </div>
         ) : isExperiencePage ? (
-          <div className="layout-grid layout-grid--full">
+          <div key={page} className="layout-grid layout-grid--full">
             <main>
               <section id="experience">
                 <h2>Research Experience</h2>
