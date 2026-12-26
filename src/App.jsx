@@ -342,6 +342,22 @@ function getPageFromHash() {
   return 'home'
 }
 
+function subscribeToNavigation(onChange) {
+  // Fragment navigation can fire popstate before the queued hashchange.
+  window.addEventListener('popstate', onChange)
+  window.addEventListener('hashchange', onChange)
+  return () => {
+    window.removeEventListener('popstate', onChange)
+    window.removeEventListener('hashchange', onChange)
+  }
+}
+
+function useNavigationPage() {
+  // The lens follows the destination even while the previous page fades out.
+  const page = useSyncExternalStore(subscribeToNavigation, getPageFromHash, getPageFromHash)
+  return page === 'post' || page === 'couple-post' || page === 'skyfall-post' ? 'blog' : page
+}
+
 function updateGlassReflection(event) {
   if (event.pointerType === 'touch') return
   const rect = event.currentTarget.getBoundingClientRect()
@@ -393,7 +409,8 @@ function NavigationGlass({ children }) {
   )
 }
 
-function TopNavigation({ currentPage }) {
+function TopNavigation() {
+  const currentPage = useNavigationPage()
   const listRef = useRef(null)
   const theme = useResolvedTheme()
 
@@ -457,7 +474,8 @@ function TopNavigation({ currentPage }) {
   )
 }
 
-function MobileMenu({ currentPage }) {
+function MobileMenu() {
+  const currentPage = useNavigationPage()
   const [open, setOpen] = useState(false)
   const theme = useResolvedTheme()
   const buttonRef = useRef(null)
@@ -1075,15 +1093,18 @@ function App() {
 
   useEffect(() => {
     let currentPage = getPageFromHash()
+    let destination = currentPage
     let animation
 
-    const handleHashChange = async () => {
+    const changeContent = async () => {
       const nextPage = getPageFromHash()
-      if (nextPage === currentPage && !animation) return
+      if (nextPage === destination) return
+      destination = nextPage
 
       const content = contentRef.current
       const { opacity, transform } = getComputedStyle(content)
       animation?.cancel()
+      if (nextPage === currentPage) return
 
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       if (!reducedMotion) {
@@ -1123,9 +1144,9 @@ function App() {
       }
     }
 
-    window.addEventListener('hashchange', handleHashChange)
+    const unsubscribe = subscribeToNavigation(changeContent)
     return () => {
-      window.removeEventListener('hashchange', handleHashChange)
+      unsubscribe()
       animation?.cancel()
     }
   }, [])
@@ -1136,10 +1157,10 @@ function App() {
       <div className="top-nav-halo" aria-hidden="true" />
       <span className="theme-toggle-slot" dangerouslySetInnerHTML={{ __html: themeToggleHtml }} />
 
-      <MobileMenu currentPage={page === 'post' || page === 'couple-post' || page === 'skyfall-post' ? 'blog' : page} />
+      <MobileMenu />
 
       <div className="site-shell">
-        <TopNavigation currentPage={page === 'post' || page === 'couple-post' || page === 'skyfall-post' ? 'blog' : page} />
+        <TopNavigation />
 
         <div ref={contentRef}>
         {page === 'blog' || page === 'post' || page === 'couple-post' || page === 'skyfall-post' ? (
