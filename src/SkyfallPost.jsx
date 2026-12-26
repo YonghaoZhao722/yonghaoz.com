@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Figure from './BlogFigure'
 import { revealArticle } from './entryMotion'
+import LanguageToggle from './LanguageToggle'
 import './SkyfallPost.css'
 
 const LINKS = {
@@ -445,10 +446,7 @@ export default function SkyfallPost() {
               <span>/</span>
               <span className="sf-breadcrumb__current">skyfall-bilingual</span>
             </nav>
-            <div className="sf-lang-toggle" role="group" aria-label="Article language">
-              <button type="button" lang="en" title={zh ? '英文' : 'English'} aria-pressed={!zh} onClick={() => setLang('en')}>EN</button>
-              <button type="button" lang="zh" title={zh ? '中文' : 'Chinese'} aria-pressed={zh} onClick={() => setLang('zh')}>中文</button>
-            </div>
+            <LanguageToggle lang={lang} setLang={setLang} compact />
           </div>
 
           <header className="sf-header">

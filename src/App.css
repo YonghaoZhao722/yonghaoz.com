@@ -229,13 +229,12 @@ body {
   opacity: 0;
 }
 
-[data-glass-host][data-glass-moving] a {
+[data-glass-host][data-glass-moving] :is(a, button) {
   transition: none;
 }
 
 /* While the lens is away, labels outside it use the unselected colour so it reads under clear glass. */
-[data-glass-host][data-glass-traveling] a.active,
-[data-glass-host][data-glass-traveling] a:hover {
+[data-glass-host][data-glass-traveling] :is(a.active, a:hover, button.active, button:hover) {
   color: var(--text-secondary);
 }
 
@@ -1485,20 +1484,13 @@ html[data-theme="dark"] {
   color: var(--featured-color);
 }
 
-/* Theme switch: a liquid-glass slider fixed in the top-right corner. It lives
+/* Theme switch: a liquid-glass pill fixed in the top-right corner. It lives
    outside .top-nav because the nav's transform would trap position: fixed.
-   Pill track with a sun (left) and a moon (right); a frosted glass thumb
-   slides to the side of the theme currently shown. Same glass language as
-   the nav pill (backdrop blur + saturate, inset rim, soft shadow). */
-.theme-toggle-slot {
-  display: contents;
-}
-
+   Uses the same GlassLens liquid-glass optics and spring motion as .top-nav. */
 .theme-switch {
-  --sw-w: 68px;
-  --sw-h: 36px;
-  --sw-pad: 3px;
-  --sw-thumb: calc(var(--sw-h) - 2 * var(--sw-pad) - 2px);
+  --sw-w: 70px;
+  --sw-h: 38px;
+  --sw-pad: 4px;
   position: fixed;
   top: 19px;
   right: max(24px, env(safe-area-inset-right));
@@ -1506,173 +1498,70 @@ html[data-theme="dark"] {
   box-sizing: border-box;
   width: var(--sw-w);
   height: var(--sw-h);
-  padding: 0;
+  padding: var(--sw-pad);
+  border-radius: 999px;
+  background: var(--nav-glass-bg);
+  box-shadow: var(--nav-glass-shadow);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+.theme-switch__items {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: center;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.theme-switch__option {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
   border-radius: 999px;
-  border: 1px solid var(--chip-border);
-  background: var(--nav-glass-bg);
-  box-shadow:
-    0 4px 20px rgba(35, 34, 28, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    inset 0 -1px 1px rgba(35, 34, 28, 0.05);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--text-secondary);
   cursor: pointer;
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  transition: color 0.2s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
-.theme-switch:focus-visible {
+.theme-switch__option:hover,
+.theme-switch__option.active {
+  color: var(--text-primary);
+}
+
+.theme-switch__option:focus-visible {
   outline: 2px solid var(--text-secondary);
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+
+.theme-switch__label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .theme-switch__icon {
-  position: relative;
-  z-index: 1;
-  justify-self: center;
+  display: block;
   width: 16px;
   height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.55;
-  transition: opacity 200ms cubic-bezier(0.2, 0, 0, 1), color 200ms cubic-bezier(0.2, 0, 0, 1);
   pointer-events: none;
 }
 
-/* The icon on the thumb's side is the active one. */
-.theme-switch__icon--sun {
-  opacity: 1;
-  color: var(--text-primary);
-}
-
-html[data-theme="dark"] .theme-switch__icon--sun {
-  opacity: 0.55;
-  color: var(--text-secondary);
-}
-
-html[data-theme="dark"] .theme-switch__icon--moon {
-  opacity: 1;
-  color: var(--text-primary);
-}
-
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .theme-switch__icon--sun {
-    opacity: 0.55;
-    color: var(--text-secondary);
-  }
-
-  html:not([data-theme="light"]) .theme-switch__icon--moon {
-    opacity: 1;
-    color: var(--text-primary);
-  }
-}
-
-/* Frosted glass thumb. */
-.theme-switch__thumb {
-  position: absolute;
-  z-index: 0;
-  top: var(--sw-pad);
-  left: var(--sw-pad);
-  width: var(--sw-thumb);
-  height: var(--sw-thumb);
-  border-radius: 999px;
-  background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.45) 55%, rgba(255, 255, 255, 0.6));
-  box-shadow:
-    0 1px 2px rgba(35, 34, 28, 0.14),
-    0 3px 10px rgba(35, 34, 28, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.7),
-    inset 0 -1px 1px rgba(35, 34, 28, 0.06);
-  backdrop-filter: blur(8px) saturate(160%);
-  -webkit-backdrop-filter: blur(8px) saturate(160%);
-  transform: translateX(0);
-  transition: transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
-  pointer-events: none;
-}
-
-html[data-theme="dark"] .theme-switch__thumb {
-  transform: translateX(calc(var(--sw-w) - var(--sw-thumb) - 2 * var(--sw-pad) - 2px));
-}
-
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .theme-switch__thumb {
-    transform: translateX(calc(var(--sw-w) - var(--sw-thumb) - 2 * var(--sw-pad) - 2px));
-  }
-}
-
-html[data-theme="dark"] .theme-switch {
-  box-shadow:
-    0 4px 20px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.25);
-}
-
-html[data-theme="dark"] .theme-switch__thumb {
-  background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1) 55%, rgba(255, 255, 255, 0.16));
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.35),
-    0 3px 10px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.25);
-}
-
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .theme-switch {
-    box-shadow:
-      0 4px 20px rgba(0, 0, 0, 0.35),
-      inset 0 1px 0 rgba(255, 255, 255, 0.12),
-      inset 0 -1px 1px rgba(0, 0, 0, 0.25);
-  }
-
-  html:not([data-theme="light"]) .theme-switch__thumb {
-    background:
-      linear-gradient(160deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1) 55%, rgba(255, 255, 255, 0.16));
-    box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.35),
-      0 3px 10px rgba(0, 0, 0, 0.3),
-      inset 0 1px 0 rgba(255, 255, 255, 0.28),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
-      inset 0 -1px 1px rgba(0, 0, 0, 0.25);
-  }
-}
-
-/* While a click cross-fade runs, keep the thumb at its old side; it then slides. */
-html[data-switch-hold="light"] .theme-switch__thumb {
-  transform: translateX(0) !important;
-  transition: none !important;
-}
-
-html[data-switch-hold="dark"] .theme-switch__thumb {
-  transform: translateX(calc(var(--sw-w) - var(--sw-thumb) - 2 * var(--sw-pad) - 2px)) !important;
-  transition: none !important;
-}
-
-/* Narrow screens: keep the switch top-right, level with the nav pill. The
-   switch is shrunk and the pill is re-centred in the space left of it
-   (see --nav-shift) so the two never overlap, even at 320px. */
 @media (max-width: 600px) {
-  .theme-switch {
-    --sw-w: 56px;
-    --sw-h: 32px;
-    --sw-pad: 3px;
-    top: 17px;
-    right: max(20px, env(safe-area-inset-right));
-  }
-
-  .theme-switch__icon {
-    width: 14px;
-    height: 14px;
-  }
-
   .top-nav {
     left: calc(50% - var(--nav-shift, 0px));
   }
@@ -1713,8 +1602,7 @@ html.theme-switching *::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .theme-switch__thumb,
-  .theme-switch__icon {
+  .theme-switch__option {
     transition: none !important;
   }
 
@@ -1799,84 +1687,12 @@ html.theme-switching *::after {
     gap: 6px;
     width: 100%;
   }
-
-  /* Theme control: single round button showing the current mode's icon. */
-  .theme-switch {
-    --sw-w: 36px;
-    --sw-h: 36px;
-    width: 36px;
-    height: 36px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-  }
-
-  .theme-switch__thumb {
-    display: none;
-  }
-
-  .theme-switch__icon {
-    width: 17px;
-    height: 17px;
-  }
-
-  .theme-switch__icon--sun {
-    opacity: 1;
-    color: var(--text-primary);
-  }
-
-  .theme-switch__icon--moon {
-    display: none;
-  }
-
-  html[data-theme="dark"] .theme-switch__icon--sun {
-    display: none;
-  }
-
-  html[data-theme="dark"] .theme-switch__icon--moon {
-    display: block;
-    opacity: 1;
-    color: var(--text-primary);
-  }
 }
 
-@media (prefers-color-scheme: dark) {
-  @media (max-width: 800px) {
-    html:not([data-theme="light"]) .theme-switch__icon--sun {
-      display: none;
-    }
-
-    html:not([data-theme="light"]) .theme-switch__icon--moon {
-      display: block;
-      opacity: 1;
-      color: var(--text-primary);
-    }
-  }
-}
-
-/* Mobile top nav: keep it centred on the viewport like the original layout
-   (no left shift). On narrow screens the round theme button shrinks to 32px
-   so it never touches the centred nav pill. */
+/* Mobile top nav: keep it centred on the viewport like the original layout. */
 @media (max-width: 800px) {
   .top-nav {
     left: 50%;
-  }
-}
-
-@media (max-width: 400px) {
-  .theme-switch {
-    --sw-w: 32px;
-    --sw-h: 32px;
-    width: 32px;
-    height: 32px;
-    top: 17px;
-    right: max(20px, env(safe-area-inset-right));
-  }
-
-  .theme-switch__icon {
-    width: 15px;
-    height: 15px;
   }
 }
 
@@ -1998,17 +1814,16 @@ html.theme-switching *::after {
   }
 
   .theme-switch {
-    --sw-w: 40px;
+    --sw-w: 72px;
     --sw-h: 40px;
-    width: 40px;
-    height: 40px;
+    --sw-pad: 4px;
     top: 16px;
     right: max(24px, env(safe-area-inset-right));
   }
 
   .theme-switch__icon {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
   }
 
   .mobile-menu-button {
