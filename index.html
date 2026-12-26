@@ -30,14 +30,12 @@
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
     <script>
-      // Include the hash so /#/blog is not collapsed to the canonical "/".
-      // count.js already records the initial load; only count later hash changes.
       window.goatcounter = {
         path: function () {
           return location.pathname + location.search + location.hash
         },
       }
-      window.addEventListener('hashchange', function () {
+      window.addEventListener('yonghao:navigate', function () {
         if (window.goatcounter && window.goatcounter.count) {
           window.goatcounter.count()
         }

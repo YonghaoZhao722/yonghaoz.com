@@ -442,7 +442,7 @@ export default function SkyfallPost() {
         <div className="sf-main">
           <div className="sf-topbar">
             <nav className="sf-breadcrumb" aria-label="Breadcrumb">
-              <a href="#/blog">{zh ? '博客' : 'Blog'}</a>
+              <a href="/blog">{zh ? '博客' : 'Blog'}</a>
               <span>/</span>
               <span className="sf-breadcrumb__current">skyfall-bilingual</span>
             </nav>

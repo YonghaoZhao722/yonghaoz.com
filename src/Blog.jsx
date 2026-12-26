@@ -1,25 +1,24 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { revealArticle } from './entryMotion'
 import Figure from './BlogFigure'
 import BlogMotif from './BlogMotif'
 import LanguageToggle from './LanguageToggle'
+import CouplePost from './CouplePost'
+import SkyfallPost from './SkyfallPost'
+import { BLOG_PATH, COUPLE_POST_PATH, POST_PATH, SKYFALL_POST_PATH } from './routes'
 import './Blog.css'
 
-const loadCouple = () => import('./CouplePost')
-export const couplePostPath = '#/blog/couple-implementation-notes'
-
-const loadSkyfall = () => import('./SkyfallPost')
-export const skyfallPostPath = '#/blog/bilingual-skyfall-stt-and-lora'
+const couplePostPath = COUPLE_POST_PATH
+const skyfallPostPath = SKYFALL_POST_PATH
 
 const postTitleZh = '递归自我改进（RSI）取决于验证的速度'
 const postTitle = 'RSI: It depends on the Speed of Verification'
-export const postPath = '#/blog/automation-moves-at-the-speed-of-verification'
+const postPath = POST_PATH
 
 const blogEntries = [
   {
     id: 'skyfall',
     href: skyfallPostPath,
-    load: loadSkyfall,
     topicEn: 'On-Device AI',
     topicZh: '端侧模型',
     dateEn: 'Dec 2026',
@@ -37,7 +36,6 @@ const blogEntries = [
   {
     id: 'couple',
     href: couplePostPath,
-    load: loadCouple,
     topicEn: 'Spatial Omics',
     topicZh: '空间组学',
     dateEn: 'Nov 2026',
@@ -196,7 +194,6 @@ function BlogRow({ entry, index, lang }) {
     <li className="blog-rows__li" lang={zh ? 'zh' : 'en'} style={{ '--i': index }}>
       <a
         href={entry.href}
-        onClick={entry.load}
         className="blog-row"
         style={{
           '--row-accent-light': entry.accentLight,
@@ -216,19 +213,6 @@ function BlogRow({ entry, index, lang }) {
       </a>
     </li>
   )
-}
-
-// The link starts the import during the outgoing page fade. Direct links load here.
-function AsyncPost({ load }) {
-  const [Post, setPost] = useState(null)
-  useEffect(() => {
-    let current = true
-    load().then(module => {
-      if (current) setPost(() => module.default)
-    })
-    return () => { current = false }
-  }, [load])
-  return Post ? <Post /> : <p className="blog-date blog-loading">Loading article…</p>
 }
 
 function useMatchedRowHeights(lang, listVisible) {
@@ -274,12 +258,14 @@ export default function Blog({ isPost, isCouplePost, isSkyfallPost }) {
   return (
     <div className="layout-grid layout-grid--full">
       <main className="blog blog--wide">
-        {isSkyfallPost || isCouplePost ? (
-          <AsyncPost key={isSkyfallPost ? 'skyfall' : 'couple'} load={isSkyfallPost ? loadSkyfall : loadCouple} />
+        {isSkyfallPost ? (
+          <SkyfallPost />
+        ) : isCouplePost ? (
+          <CouplePost />
         ) : isPost ? (
           <article ref={revealArticle} className="blog-post rsi-post" lang={lang}>
             <div className="rsi-topbar">
-              <a href="#/blog" className="blog-back inline-link">← {zh ? '全部文章' : 'All posts'}</a>
+              <a href={BLOG_PATH} className="blog-back inline-link">← {zh ? '全部文章' : 'All posts'}</a>
               <LanguageToggle lang={lang} setLang={setLang} compact />
             </div>
             <header className="blog-post-header">

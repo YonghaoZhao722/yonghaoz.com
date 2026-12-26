@@ -2,17 +2,22 @@ import { StrictMode } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import { applyPageMeta, installSpaNavigation, redirectLegacyHash } from './routes'
 
-const root = document.getElementById('root')
-const app = (
-  <StrictMode>
-    <App />
-  </StrictMode>
-)
+if (!redirectLegacyHash()) {
+  const root = document.getElementById('root')
+  const app = (
+    <StrictMode>
+      <App />
+    </StrictMode>
+  )
 
-// Hash routes are only known in the browser; the static document is the home page.
-if (root.hasChildNodes() && (!window.location.hash || window.location.hash === '#')) {
-  hydrateRoot(root, app)
-} else {
-  createRoot(root).render(app)
+  installSpaNavigation()
+  applyPageMeta()
+
+  if (root.hasChildNodes()) {
+    hydrateRoot(root, app)
+  } else {
+    createRoot(root).render(app)
+  }
 }

@@ -81,6 +81,34 @@ test('build serves the styled home content without JavaScript and retains discov
   assert.match(tsf, /href="\/about\/yonghao-zhao\/"/)
   assert.doesNotMatch(article.mainEntityOfPage?.url || '', /ref=llms/)
 
+  const spaPages = [
+    ['blog.html', '/blog', 'Blog | Yonghao Zhao', 'Blog and technical notes'],
+    ['blog/index.html', '/blog', 'Blog | Yonghao Zhao', 'Fine-tuning Gemma 4 E2B'],
+    ['blog/bilingual-skyfall-stt-and-lora.html', '/blog/bilingual-skyfall-stt-and-lora', 'Fine-tuning Gemma 4 E2B with LoRA for a Bilingual Desktop Agent | Yonghao Zhao', '98.7'],
+    ['blog/couple-implementation-notes.html', '/blog/couple-implementation-notes', 'COUPLE: Implementation Notes | Yonghao Zhao', 'Spatial registration'],
+    ['blog/automation-moves-at-the-speed-of-verification.html', '/blog/automation-moves-at-the-speed-of-verification', 'RSI: It depends on the Speed of Verification | Yonghao Zhao', 'verification'],
+    ['experience.html', '/experience', 'Experience | Yonghao Zhao', 'Research Experience'],
+    ['misc.html', '/misc', 'Misc | Yonghao Zhao', 'Honors'],
+  ]
+  for (const [file, path, title, body] of spaPages) {
+    const page = await readFile(new URL(`../dist/${file}`, import.meta.url), 'utf8')
+    assert.match(page, new RegExp(`<title>${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</title>`), `${file} title`)
+    assert.match(page, new RegExp(`rel="canonical" href="https://yonghaoz.com${path}"`), `${file} canonical`)
+    assert.match(page, new RegExp(`property="og:url" content="https://yonghaoz.com${path}"`), `${file} og:url`)
+    assert.match(page, /property="og:title"/, `${file} og:title`)
+    assert.match(page, /name="twitter:title"/, `${file} twitter:title`)
+    assert.match(page, /name="description"/, `${file} description`)
+    assert.match(page, new RegExp(body.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `${file} body`)
+    assert.doesNotMatch(page, /#\/blog/, `${file} still uses a hash blog URL`)
+  }
+  const alias = await readFile(new URL('../dist/blog/bilingual-lora.html', import.meta.url), 'utf8')
+  assert.match(alias, /rel="canonical" href="https:\/\/yonghaoz.com\/blog\/bilingual-skyfall-stt-and-lora"/)
+  assert.match(alias, /Fine-tuning Gemma 4 E2B/)
+  assert.match(sitemap, /https:\/\/yonghaoz.com\/blog/)
+  assert.match(sitemap, /https:\/\/yonghaoz.com\/blog\/bilingual-skyfall-stt-and-lora/)
+  assert.match(sitemap, /https:\/\/yonghaoz.com\/experience/)
+  assert.match(sitemap, /https:\/\/yonghaoz.com\/misc/)
+
   const about = await readFile(new URL('../dist/about/yonghao-zhao/index.html', import.meta.url), 'utf8')
   assert.match(about, /name="author" content="Yonghao Zhao"/)
   assert.match(about, /Written and maintained by Yonghao Zhao/)

@@ -1,35 +1,42 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import 'katex/dist/katex.min.css'
 import article from './couple-article.html?raw'
 import { revealArticle } from './entryMotion'
+import { BLOG_PATH } from './routes'
 import './CouplePost.css'
+
+function enhanceArticle(html) {
+  // This is a bundled, locally authored article, not remote HTML input.
+  const template = document.createElement('template')
+  template.innerHTML = html
+  template.content.querySelectorAll('.couple-scores td').forEach(cell => {
+    cell.style.setProperty('--score', cell.textContent)
+  })
+  template.content.querySelectorAll('img').forEach(image => {
+    image.decoding = 'async'
+    const link = image.closest('a')
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'couple-image-open'
+    button.dataset.fullSrc = link?.getAttribute('href') || image.getAttribute('src')
+    button.setAttribute('aria-label', `Enlarge ${image.alt}`)
+    if (link) link.replaceWith(button)
+    else image.replaceWith(button)
+    button.append(image)
+  })
+  return template.innerHTML
+}
 
 export default function CouplePost() {
   const lightbox = useRef(null)
   const lightboxImage = useRef(null)
   const lightboxTitle = useRef(null)
+  // Keep the first client render identical to the prerendered article HTML.
+  const [markup, setMarkup] = useState(article)
 
-  useEffect(() => () => document.documentElement.classList.remove('couple-lightbox-open'), [])
-  const markup = useMemo(() => {
-    // This is a bundled, locally authored article, not remote HTML input.
-    const template = document.createElement('template')
-    template.innerHTML = article
-    template.content.querySelectorAll('.couple-scores td').forEach(cell => {
-      cell.style.setProperty('--score', cell.textContent)
-    })
-    template.content.querySelectorAll('img').forEach(image => {
-      image.decoding = 'async'
-      const link = image.closest('a')
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = 'couple-image-open'
-      button.dataset.fullSrc = link?.getAttribute('href') || image.getAttribute('src')
-      button.setAttribute('aria-label', `Enlarge ${image.alt}`)
-      if (link) link.replaceWith(button)
-      else image.replaceWith(button)
-      button.append(image)
-    })
-    return template.innerHTML
+  useEffect(() => {
+    setMarkup(enhanceArticle(article))
+    return () => document.documentElement.classList.remove('couple-lightbox-open')
   }, [])
 
   function handleArticleClick(event) {
@@ -60,7 +67,6 @@ export default function CouplePost() {
     if (!link) return
     const target = document.getElementById(link.hash.slice(1))
     if (!target) return
-    // Article anchors must not replace the website's hash-based route.
     event.preventDefault()
     target.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
@@ -70,7 +76,7 @@ export default function CouplePost() {
 
   return (
     <article ref={revealArticle} className="blog-post couple-post">
-      <a href="#/blog" className="blog-back inline-link">← All posts</a>
+      <a href={BLOG_PATH} className="blog-back inline-link">← All posts</a>
       <header className="blog-post-header">
         <p className="blog-date">COUPLE · Technical notes</p>
         <h1>COUPLE: Implementation Notes</h1>
