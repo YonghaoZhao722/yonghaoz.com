@@ -117,33 +117,6 @@
   color: var(--sf-accent);
 }
 
-.sf-lang-toggle {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 999px;
-  border: 1px solid var(--sf-line);
-  background: var(--sf-surface);
-  font-family: var(--font-display);
-}
-
-.sf-lang-toggle button {
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 4px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 200ms var(--sf-ease), color 200ms var(--sf-ease);
-}
-
-.sf-lang-toggle button[aria-pressed="true"] {
-  background: var(--text-primary);
-  color: var(--bg-color);
-}
-
 .sf-header {
   margin-bottom: 30px;
 }
@@ -161,7 +134,7 @@
 
 .sf-post--zh .sf-header h1 {
   letter-spacing: -0.015em;
-  line-height: 1.28;
+  line-height: 1.12;
 }
 
 .sf-lead {
@@ -190,8 +163,8 @@
 }
 
 .sf-post--zh .skyfall-prose {
-  font-size: 17px;
-  line-height: 1.85;
+  font-size: 18px;
+  line-height: 1.7;
 }
 
 .skyfall-prose section {

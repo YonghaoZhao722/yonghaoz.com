@@ -66,8 +66,8 @@ function drawSvg(ctx: CanvasRenderingContext2D, el: SVGSVGElement, color: string
     const clone = el.cloneNode(true) as SVGSVGElement
     clone.removeAttribute('class')
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-    clone.setAttribute('width', String(w))
-    clone.setAttribute('height', String(h))
+    clone.setAttribute('width', String(Math.ceil(w * 2)))
+    clone.setAttribute('height', String(Math.ceil(h * 2)))
     clone.style.color = color
     img = new Image()
     img.onload = redraw
@@ -567,7 +567,13 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
         if (active && !pressed) stop()
         return
       }
-      selectedColor = keepColor
+      if (active) {
+        const el = root.querySelector('[data-glass-highlight]')?.parentElement
+        const nextColor = el ? getComputedStyle(el).color : keepColor
+        selectedColor = reads(keepColor) >= reads(nextColor) ? keepColor : nextColor
+        view.dirty = true
+        page.stale = true
+      }
       start()
       target = next
       engine.wake()

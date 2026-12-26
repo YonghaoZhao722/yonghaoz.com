@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { revealArticle } from './entryMotion'
 import Figure from './BlogFigure'
 import BlogMotif from './BlogMotif'
+import LanguageToggle from './LanguageToggle'
 import './Blog.css'
 
 const loadCouple = () => import('./CouplePost')
@@ -188,20 +189,11 @@ function VerificationMap({ zh }) {
   )
 }
 
-function LanguageToggle({ zh, setLang }) {
-  return (
-    <div className="blog-pills" role="group" aria-label={zh ? '语言切换' : 'Language'}>
-      <button type="button" lang="en" className="blog-pill" aria-pressed={!zh} onClick={() => setLang('en')}>EN</button>
-      <button type="button" lang="zh" className="blog-pill" aria-pressed={zh} onClick={() => setLang('zh')}>中文</button>
-    </div>
-  )
-}
-
 function BlogRow({ entry, index, lang }) {
   const zh = lang === 'zh'
 
   return (
-    <li className="blog-rows__li" style={{ '--i': index }}>
+    <li className="blog-rows__li" lang={zh ? 'zh' : 'en'} style={{ '--i': index }}>
       <a
         href={entry.href}
         onClick={entry.load}
@@ -239,9 +231,45 @@ function AsyncPost({ load }) {
   return Post ? <Post /> : <p className="blog-date blog-loading">Loading article…</p>
 }
 
+function useMatchedRowHeights(lang, listVisible) {
+  const listRef = useRef(null)
+  const measureRef = useRef(null)
+
+  useLayoutEffect(() => {
+    if (!listVisible) return undefined
+    const list = listRef.current
+    const measure = measureRef.current
+    if (!list || !measure) return undefined
+
+    const sync = () => {
+      const rows = [...list.querySelectorAll('.blog-row')]
+      const probes = [...measure.querySelectorAll('.blog-row')]
+      rows.forEach((row, index) => {
+        row.style.minHeight = ''
+        const probe = probes[index]
+        if (!probe) return
+        const height = Math.max(row.getBoundingClientRect().height, probe.getBoundingClientRect().height)
+        row.style.minHeight = `${height}px`
+      })
+    }
+
+    sync()
+    const fonts = document.fonts?.ready?.then(sync)
+    window.addEventListener('resize', sync)
+    return () => {
+      window.removeEventListener('resize', sync)
+      fonts?.catch?.(() => {})
+    }
+  }, [lang, listVisible])
+
+  return { listRef, measureRef }
+}
+
 export default function Blog({ isPost, isCouplePost, isSkyfallPost }) {
   const [lang, setLang] = useState('en')
   const zh = lang === 'zh'
+  const listVisible = !isPost && !isCouplePost && !isSkyfallPost
+  const { listRef, measureRef } = useMatchedRowHeights(lang, listVisible)
 
   return (
     <div className="layout-grid layout-grid--full">
@@ -252,7 +280,7 @@ export default function Blog({ isPost, isCouplePost, isSkyfallPost }) {
           <article ref={revealArticle} className="blog-post rsi-post" lang={lang}>
             <div className="rsi-topbar">
               <a href="#/blog" className="blog-back inline-link">← {zh ? '全部文章' : 'All posts'}</a>
-              <LanguageToggle zh={zh} setLang={setLang} />
+              <LanguageToggle lang={lang} setLang={setLang} compact />
             </div>
             <header className="blog-post-header">
               <time dateTime="2026-10-08" className="blog-date">{zh ? '2026 年 10 月 8 日' : 'October 8, 2026'}</time>
@@ -265,9 +293,9 @@ export default function Blog({ isPost, isCouplePost, isSkyfallPost }) {
             </div>
           </article>
         ) : (
-          <section className={`blog-index${zh ? ' blog-index--zh' : ''}`}>
+          <section className="blog-index">
             <header className="blog-hero">
-              <h1 className="blog-hero__title">
+              <h1 className="blog-hero__title" lang={zh ? 'zh' : 'en'}>
                 <span className="blog-hero__line">{zh ? '博客' : 'Blog'}</span>
                 <span className="blog-hero__line blog-hero__line--muted">
                   {zh ? '与技术笔记。' : '& technical notes.'}
@@ -276,12 +304,17 @@ export default function Blog({ isPost, isCouplePost, isSkyfallPost }) {
               <p className="blog-hero__hud">
                 {zh ? `${blogEntries.length} 篇文章 · 更新于 2026 年 12 月` : `${blogEntries.length} posts · updated Dec 2026`}
               </p>
-              <LanguageToggle zh={zh} setLang={setLang} />
+              <LanguageToggle lang={lang} setLang={setLang} className="blog-hero__toggle" />
             </header>
 
-            <ul className="blog-rows">
+            <ul className="blog-rows" ref={listRef}>
               {blogEntries.map((entry, idx) => (
                 <BlogRow key={entry.id} entry={entry} index={idx} lang={lang} />
+              ))}
+            </ul>
+            <ul className="blog-rows blog-rows--measure" ref={measureRef} aria-hidden="true" inert>
+              {blogEntries.map((entry, idx) => (
+                <BlogRow key={entry.id} entry={entry} index={idx} lang={zh ? 'en' : 'zh'} />
               ))}
             </ul>
           </section>

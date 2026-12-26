@@ -5,7 +5,7 @@ import { revealEntries } from './entryMotion'
 import './App.css'
 import Blog, { postPath, couplePostPath, skyfallPostPath } from './Blog'
 import { GlassLens } from './components/liquid-glass/glass-lens'
-import { themeToggleHtml } from './theme-toggle.mjs'
+import { applySiteTheme, useResolvedTheme } from './theme'
 
 const topNavItems = [
   { href: './', label: 'Home', page: 'home' },
@@ -369,31 +369,83 @@ const subscribeToClient = () => () => {}
 const clientSnapshot = () => true
 const serverSnapshot = () => false
 
-function subscribeToTheme(onStoreChange) {
-  if (typeof document === 'undefined') return () => {}
-  const observer = new MutationObserver(onStoreChange)
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-theme'],
-  })
-  const media = window.matchMedia('(prefers-color-scheme: dark)')
-  media.addEventListener('change', onStoreChange)
-  return () => {
-    observer.disconnect()
-    media.removeEventListener('change', onStoreChange)
+function ThemeSwitch() {
+  const theme = useResolvedTheme()
+
+  function handleOptionClick(optionTheme) {
+    if (optionTheme !== theme) applySiteTheme(optionTheme)
   }
-}
 
-function getThemeSnapshot() {
-  const attr = document.documentElement.getAttribute('data-theme')
-  if (attr === 'dark' || attr === 'light') return attr
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-}
-
-const serverThemeSnapshot = () => 'light'
-
-function useResolvedTheme() {
-  return useSyncExternalStore(subscribeToTheme, getThemeSnapshot, serverThemeSnapshot)
+  return (
+    <div className="theme-switch">
+      <div
+        className="theme-switch__items"
+        role="radiogroup"
+        aria-orientation="horizontal"
+        aria-label="Theme"
+        data-glass-host=""
+        onDragStart={(event) => event.preventDefault()}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+          event.preventDefault()
+          applySiteTheme(theme === 'dark' ? 'light' : 'dark')
+        }}
+      >
+        <GlassLens value={theme} orientation="horizontal" />
+        <button
+          type="button"
+          role="radio"
+          aria-checked={theme === 'light'}
+          aria-label="Light theme"
+          title="Light theme"
+          className={`theme-switch__option${theme === 'light' ? ' active' : ''}`}
+          onClick={() => handleOptionClick('light')}
+        >
+          {theme === 'light' && <span aria-hidden="true" data-glass-highlight="" className="nav-glass-highlight" />}
+          <span className="nav-glass-label theme-switch__label">
+            <svg
+              className="theme-switch__icon theme-switch__icon--sun"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+            </svg>
+          </span>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={theme === 'dark'}
+          aria-label="Dark theme"
+          title="Dark theme"
+          className={`theme-switch__option${theme === 'dark' ? ' active' : ''}`}
+          onClick={() => handleOptionClick('dark')}
+        >
+          {theme === 'dark' && <span aria-hidden="true" data-glass-highlight="" className="nav-glass-highlight" />}
+          <span className="nav-glass-label theme-switch__label">
+            <svg
+              className="theme-switch__icon theme-switch__icon--moon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+            </svg>
+          </span>
+        </button>
+      </div>
+    </div>
+  )
 }
 
 function NavigationGlass({ children }) {
@@ -1155,7 +1207,7 @@ function App() {
     <>
       <div className="noise-overlay" />
       <div className="top-nav-halo" aria-hidden="true" />
-      <span className="theme-toggle-slot" dangerouslySetInnerHTML={{ __html: themeToggleHtml }} />
+      <ThemeSwitch />
 
       <MobileMenu />
 
