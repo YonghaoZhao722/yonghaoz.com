@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import LiquidGlass from 'liquid-glass-react'
 import { revealEntries } from './entryMotion'
 import './App.css'
 import Blog, { postPath, couplePostPath, skyfallPostPath } from './Blog'
+import { GlassLens } from './components/liquid-glass/glass-lens'
 import { themeToggleHtml } from './theme-toggle.mjs'
 
 const topNavItems = [
@@ -352,13 +353,40 @@ const subscribeToClient = () => () => {}
 const clientSnapshot = () => true
 const serverSnapshot = () => false
 
+function subscribeToTheme(onStoreChange) {
+  if (typeof document === 'undefined') return () => {}
+  const observer = new MutationObserver(onStoreChange)
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  media.addEventListener('change', onStoreChange)
+  return () => {
+    observer.disconnect()
+    media.removeEventListener('change', onStoreChange)
+  }
+}
+
+function getThemeSnapshot() {
+  const attr = document.documentElement.getAttribute('data-theme')
+  if (attr === 'dark' || attr === 'light') return attr
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+const serverThemeSnapshot = () => 'light'
+
+function useResolvedTheme() {
+  return useSyncExternalStore(subscribeToTheme, getThemeSnapshot, serverThemeSnapshot)
+}
+
 function NavigationGlass({ children }) {
   const isClient = useSyncExternalStore(subscribeToClient, clientSnapshot, serverSnapshot)
   // The glass library reads browser APIs while rendering; keep the static nav usable.
   if (!isClient) return <div className="top-nav__glass" style={{ padding: '6px' }}>{children}</div>
   return (
-    <LiquidGlass displacementScale={24} blurAmount={0.12} saturation={110}
-      aberrationIntensity={0.3} elasticity={0} cornerRadius={999} padding="6px"
+    <LiquidGlass displacementScale={36} blurAmount={0.1} saturation={118}
+      aberrationIntensity={0.45} elasticity={0} cornerRadius={999} padding="6px"
       overLight className="top-nav__glass">
       {children}
     </LiquidGlass>
@@ -366,108 +394,11 @@ function NavigationGlass({ children }) {
 }
 
 function TopNavigation({ currentPage }) {
-  const isClient = useSyncExternalStore(subscribeToClient, clientSnapshot, serverSnapshot)
   const listRef = useRef(null)
-  const pillRef = useRef(null)
-  const gestureRef = useRef(null)
-  const suppressClick = useRef(false)
-  const [mode, setMode] = useState('idle')
-
-  const placePill = useCallback((link) => {
-    if (!link || !pillRef.current || !listRef.current) return
-    const box = link.getBoundingClientRect()
-    const listBox = listRef.current.getBoundingClientRect()
-    const style = pillRef.current.style
-    style.width = `${box.width}px`
-    style.height = `${box.height}px`
-    style.setProperty('--pill-x', `${box.left - listBox.left}px`)
-    style.setProperty('--pill-y', `${box.top - listBox.top}px`)
-  }, [])
-
-  const alignSelected = useCallback(() => {
-    placePill(listRef.current?.querySelector('[aria-current="page"]'))
-  }, [placePill])
-
-  useLayoutEffect(() => {
-    let disposed = false
-    const align = () => {
-      if (!disposed && !gestureRef.current?.dragging) alignSelected()
-    }
-    align()
-    const observer = new ResizeObserver(align)
-    observer.observe(listRef.current)
-    document.fonts.ready.then(align)
-    return () => {
-      disposed = true
-      observer.disconnect()
-    }
-  }, [currentPage, alignSelected, isClient])
+  const theme = useResolvedTheme()
 
   function navigate(item) {
     window.location.assign(item.page === 'home' ? '#' : item.href)
-  }
-
-  function cancelGesture() {
-    if (gestureRef.current) suppressClick.current = true
-    gestureRef.current = null
-    setMode('idle')
-    requestAnimationFrame(alignSelected)
-  }
-
-  function startPress(event) {
-    if (gestureRef.current || event.button !== 0 || !event.isPrimary || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    suppressClick.current = false
-    const link = event.target.closest('a')
-    if (!link) return
-    const gesture = {
-      id: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      link,
-      left: link.offsetLeft,
-      width: link.getBoundingClientRect().width,
-      dragging: false,
-    }
-    gestureRef.current = gesture
-    setMode('press')
-  }
-
-  function movePress(event) {
-    const gesture = gestureRef.current
-    if (!gesture || gesture.id !== event.pointerId) return
-    const dx = event.clientX - gesture.startX
-    if (!gesture.dragging) {
-      if (Math.abs(event.clientY - gesture.startY) > 8 && Math.abs(dx) < 8) {
-        cancelGesture()
-        return
-      }
-      if (dx === 0) return
-      gesture.dragging = true
-      placePill(gesture.link)
-      listRef.current.setPointerCapture(gesture.id)
-      setMode('drag')
-    }
-    event.preventDefault()
-    const left = Math.max(0, Math.min(listRef.current.clientWidth - gesture.width, gesture.left + dx))
-    gesture.center = left + gesture.width / 2
-    pillRef.current.style.setProperty('--pill-x', `${left}px`)
-  }
-
-  function endPress(event) {
-    const gesture = gestureRef.current
-    if (!gesture || gesture.id !== event.pointerId) return
-    gestureRef.current = null
-    setMode('idle')
-    if (!gesture.dragging) return
-    suppressClick.current = true
-    const links = [...listRef.current.querySelectorAll('a')]
-    const center = gesture.center ?? gesture.left + gesture.width / 2
-    const target = links.reduce((closest, link) =>
-      Math.abs(link.offsetLeft + link.offsetWidth / 2 - center) <
-      Math.abs(closest.offsetLeft + closest.offsetWidth / 2 - center) ? link : closest)
-    navigate(topNavItems[links.indexOf(target)])
-    // The old page stays selected until its fade-out finishes.
-    requestAnimationFrame(() => placePill(target))
   }
 
   return (
@@ -480,29 +411,13 @@ function TopNavigation({ currentPage }) {
       <NavigationGlass>
         <ul
           ref={listRef}
-          className={`top-nav__items top-nav__items--${mode}`}
-          onPointerDown={startPress}
-          onPointerMove={movePress}
-          onPointerUp={endPress}
-          onPointerCancel={cancelGesture}
-          onPointerLeave={() => { if (gestureRef.current && !gestureRef.current.dragging) cancelGesture() }}
-          onLostPointerCapture={(event) => {
-            // Touch capture transfers from the link; its loss bubbles here.
-            if (event.target === event.currentTarget && gestureRef.current?.id === event.pointerId) {
-              cancelGesture()
-            }
-          }}
+          className="top-nav__items"
+          role="tablist"
+          aria-orientation="horizontal"
+          aria-label="Primary navigation"
+          data-glass-host=""
           onDragStart={(event) => event.preventDefault()}
-          onContextMenu={(event) => { if (gestureRef.current) event.preventDefault() }}
-          onClickCapture={(event) => {
-            if (event.detail && suppressClick.current && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-              suppressClick.current = false
-              event.preventDefault()
-              event.stopPropagation()
-            }
-          }}
           onKeyDown={(event) => {
-            if (event.key === 'Escape') cancelGesture()
             const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
             if (!step) return
             event.preventDefault()
@@ -511,25 +426,31 @@ function TopNavigation({ currentPage }) {
             links[(index + step + links.length) % links.length].focus()
           }}
         >
-          <li ref={pillRef} className="top-nav__selection" aria-hidden="true" />
-          {topNavItems.map((item) => (
-            <li key={item.label}>
-              <a
-                href={item.href}
-                draggable="false"
-                className={currentPage === item.page ? 'active' : undefined}
-                aria-current={currentPage === item.page ? 'page' : undefined}
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-                  event.preventDefault()
-                  placePill(event.currentTarget)
-                  navigate(item)
-                }}
-              >
-                {item.label}
-              </a>
-            </li>
-          ))}
+          {/* GlassLens reads the host from its canvas parent, so it stays the first child. */}
+          <GlassLens key={theme} value={currentPage} orientation="horizontal" />
+          {topNavItems.map((item) => {
+            const selected = currentPage === item.page
+            return (
+              <li key={item.label}>
+                <a
+                  href={item.href}
+                  draggable="false"
+                  role="tab"
+                  aria-selected={selected}
+                  className={selected ? 'active' : undefined}
+                  aria-current={selected ? 'page' : undefined}
+                  onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+                    event.preventDefault()
+                    navigate(item)
+                  }}
+                >
+                  {selected && <span aria-hidden="true" data-glass-highlight="" className="nav-glass-highlight" />}
+                  <span className="nav-glass-label">{item.label}</span>
+                </a>
+              </li>
+            )
+          })}
         </ul>
       </NavigationGlass>
     </nav>
@@ -538,45 +459,9 @@ function TopNavigation({ currentPage }) {
 
 function MobileMenu({ currentPage }) {
   const [open, setOpen] = useState(false)
-  const [mode, setMode] = useState('idle')
-  const [preview, setPreview] = useState(null)
+  const theme = useResolvedTheme()
   const buttonRef = useRef(null)
   const menuRef = useRef(null)
-  const listRef = useRef(null)
-  const pillRef = useRef(null)
-  const gestureRef = useRef(null)
-  const suppressClick = useRef(false)
-
-  const placePill = useCallback((link) => {
-    if (!link || !pillRef.current || !listRef.current) return
-    const box = link.getBoundingClientRect()
-    const listBox = listRef.current.getBoundingClientRect()
-    const style = pillRef.current.style
-    style.width = `${box.width}px`
-    style.height = `${box.height}px`
-    style.setProperty('--pill-x', `${box.left - listBox.left}px`)
-    style.setProperty('--pill-y', `${box.top - listBox.top}px`)
-  }, [])
-
-  const alignSelected = useCallback(() => {
-    placePill(listRef.current?.querySelector('[aria-current="page"]'))
-  }, [placePill])
-
-  useLayoutEffect(() => {
-    if (!open) return undefined
-    let disposed = false
-    const align = () => {
-      if (!disposed && !gestureRef.current?.dragging) alignSelected()
-    }
-    align()
-    const observer = new ResizeObserver(align)
-    observer.observe(listRef.current)
-    document.fonts.ready.then(align)
-    return () => {
-      disposed = true
-      observer.disconnect()
-    }
-  }, [open, currentPage, alignSelected])
 
   useEffect(() => {
     if (!open) return undefined
@@ -601,85 +486,11 @@ function MobileMenu({ currentPage }) {
       document.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('hashchange', close)
       desktop.removeEventListener('change', onDesktop)
-      gestureRef.current = null
-      setMode('idle')
-      setPreview(null)
     }
   }, [open])
 
   function navigate(item) {
     window.location.assign(item.page === 'home' ? '#' : item.href)
-  }
-
-  function links() {
-    return [...listRef.current.querySelectorAll('a')]
-  }
-
-  function nearestLink(center) {
-    return links().reduce((closest, link) =>
-      Math.abs(link.offsetTop + link.offsetHeight / 2 - center) <
-      Math.abs(closest.offsetTop + closest.offsetHeight / 2 - center) ? link : closest)
-  }
-
-  function cancelGesture() {
-    if (gestureRef.current) suppressClick.current = true
-    gestureRef.current = null
-    setMode('idle')
-    setPreview(null)
-    requestAnimationFrame(alignSelected)
-  }
-
-  function startPress(event) {
-    if (gestureRef.current || event.button !== 0 || !event.isPrimary || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    suppressClick.current = false
-    const link = event.target.closest('a')
-    if (!link) return
-    gestureRef.current = {
-      id: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      link,
-      top: link.offsetTop,
-      height: link.getBoundingClientRect().height,
-      dragging: false,
-    }
-    setMode('press')
-  }
-
-  function movePress(event) {
-    const gesture = gestureRef.current
-    if (!gesture || gesture.id !== event.pointerId) return
-    const dy = event.clientY - gesture.startY
-    if (!gesture.dragging) {
-      if (Math.abs(dy) < 6) return
-      gesture.dragging = true
-      placePill(gesture.link)
-      listRef.current.setPointerCapture(gesture.id)
-      setMode('drag')
-    }
-    event.preventDefault()
-    const list = listRef.current
-    const top = Math.max(0, Math.min(list.clientHeight - gesture.height, gesture.top + dy))
-    gesture.center = top + gesture.height / 2
-    pillRef.current.style.setProperty('--pill-y', `${top}px`)
-    const target = nearestLink(gesture.center)
-    setPreview(links().indexOf(target))
-  }
-
-  function endPress(event) {
-    const gesture = gestureRef.current
-    if (!gesture || gesture.id !== event.pointerId) return
-    gestureRef.current = null
-    setMode('idle')
-    setPreview(null)
-    if (!gesture.dragging) return
-    suppressClick.current = true
-    const all = links()
-    const target = nearestLink(gesture.center ?? gesture.top + gesture.height / 2)
-    const item = topNavItems[all.indexOf(target)]
-    placePill(target)
-    setOpen(false)
-    navigate(item)
   }
 
   return (
@@ -706,46 +517,34 @@ function MobileMenu({ currentPage }) {
         inert={!open}
       >
         <ul
-          ref={listRef}
-          className={`mobile-menu__list mobile-menu__list--${mode}`}
-          onPointerDown={startPress}
-          onPointerMove={movePress}
-          onPointerUp={endPress}
-          onPointerCancel={cancelGesture}
-          onLostPointerCapture={(event) => {
-            if (event.target === event.currentTarget && gestureRef.current?.id === event.pointerId) {
-              cancelGesture()
-            }
-          }}
+          className="mobile-menu__list"
+          role="tablist"
+          aria-orientation="vertical"
+          aria-label="Primary navigation"
+          data-glass-host=""
           onDragStart={(event) => event.preventDefault()}
-          onContextMenu={(event) => { if (gestureRef.current) event.preventDefault() }}
-          onClickCapture={(event) => {
-            if (event.detail && suppressClick.current && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-              suppressClick.current = false
-              event.preventDefault()
-              event.stopPropagation()
-            }
-          }}
         >
-          <li ref={pillRef} className="mobile-menu__selection" aria-hidden="true" />
-          {topNavItems.map((item, index) => {
-            const active = currentPage === item.page
+          {open && <GlassLens key={theme} value={currentPage} orientation="vertical" />}
+          {topNavItems.map((item) => {
+            const selected = currentPage === item.page
             return (
               <li key={item.label}>
                 <a
                   href={item.href}
                   draggable="false"
-                  className={[active ? 'active' : '', preview === index ? 'is-preview' : ''].filter(Boolean).join(' ') || undefined}
-                  aria-current={active ? 'page' : undefined}
+                  role="tab"
+                  aria-selected={selected}
+                  className={selected ? 'active' : undefined}
+                  aria-current={selected ? 'page' : undefined}
                   onClick={(event) => {
                     setOpen(false)
                     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
                     event.preventDefault()
-                    placePill(event.currentTarget)
                     navigate(item)
                   }}
                 >
-                  {item.label}
+                  {selected && <span aria-hidden="true" data-glass-highlight="" className="nav-glass-highlight" />}
+                  <span className="nav-glass-label">{item.label}</span>
                 </a>
               </li>
             )

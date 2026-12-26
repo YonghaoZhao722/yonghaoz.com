@@ -38,9 +38,9 @@
   --halo-brightness: brightness(1.04);
   --nav-glass-bg: rgba(247, 247, 244, 0.28);
   --nav-glass-shadow: 0 4px 20px rgba(35, 34, 28, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.65);
-  --nav-pill-bg: rgba(255, 255, 255, 0.72);
+  /* GlassLens reads the highlight colour as the lens colour, so this stays opaque. */
+  --nav-lens-fill: #ffffff;
   --nav-pill-shadow: 0 1px 5px rgba(35, 34, 28, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.8);
-  --nav-pill-shadow-drag: 0 3px 12px rgba(35, 34, 28, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.95);
   --chip-border: rgba(70, 65, 50, 0.24);
   --chip-bg: rgba(233, 232, 225, 0.48);
   --chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -1px 2px rgba(70, 65, 50, 0.04), 0 2px 8px rgba(35, 34, 28, 0.04);
@@ -185,18 +185,50 @@ body {
 .top-nav__glass .glass {
   display: flex !important;
   box-shadow: none !important;
+  overflow: visible !important;
 }
 
 .top-nav__glass .glass__warp {
-  opacity: 0.14;
+  opacity: 0.22;
+  border-radius: inherit;
 }
 
 .top-nav ul {
   position: relative;
+  isolation: isolate;
   list-style: none;
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+/* Resting selection for GlassLens. Its background is the lens colour. */
+.nav-glass-highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--nav-lens-fill);
+  box-shadow: var(--nav-pill-shadow);
+  pointer-events: none;
+}
+
+.nav-glass-label {
+  position: relative;
+  z-index: 20;
+}
+
+[data-glass-host][data-glass-moving] .nav-glass-highlight {
+  opacity: 0;
+}
+
+[data-glass-host][data-glass-moving] a {
+  transition: none;
+}
+
+/* While the lens is away, labels outside it use the unselected colour so it reads under clear glass. */
+[data-glass-host][data-glass-traveling] a.active,
+[data-glass-host][data-glass-traveling] a:hover {
+  color: var(--text-secondary);
 }
 
 .top-nav__items {
@@ -207,45 +239,13 @@ body {
   -webkit-touch-callout: none;
 }
 
-.top-nav__selection {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: -1;
-  border-radius: 999px;
-  pointer-events: none;
-  background: var(--nav-pill-bg);
-  box-shadow: var(--nav-pill-shadow);
-  backdrop-filter: blur(8px) saturate(120%);
-  transform: translate3d(var(--pill-x, 0px), var(--pill-y, 0px), 0) scale(var(--pill-scale, 1));
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), width 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
-}
-
-.top-nav__items--press,
-.top-nav__items--drag {
-  --pill-scale: 1.08;
-}
-
-.top-nav__items--drag .top-nav__selection {
-  transition: box-shadow 180ms ease;
-  box-shadow: var(--nav-pill-shadow-drag);
-}
-
-.top-nav__items--drag a {
-  cursor: grabbing;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .top-nav__selection {
-    transition: none;
-  }
-
-  .top-nav__items {
-    --pill-scale: 1;
-  }
+.top-nav__items > li {
+  position: relative;
+  z-index: 1;
 }
 
 .top-nav a {
+  position: relative;
   font-family: var(--font-curriculum);
   color: var(--text-secondary);
   text-decoration: none;
@@ -253,7 +253,9 @@ body {
   display: inline-block;
   padding: 8px 14px;
   border-radius: 999px;
-  font-weight: 400;
+  font-weight: 700;
+  /* Styrene B only ships 400 and 500, so let the browser synthesize bold. */
+  font-synthesis: weight;
   letter-spacing: -0.01em;
   transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -1381,9 +1383,8 @@ html[data-theme="dark"] {
   --halo-brightness: brightness(0.96);
   --nav-glass-bg: rgba(52, 50, 46, 0.42);
   --nav-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
-  --nav-pill-bg: rgba(255, 255, 255, 0.11);
+  --nav-lens-fill: #3a3a3c;
   --nav-pill-shadow: 0 1px 5px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  --nav-pill-shadow-drag: 0 3px 12px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
   --chip-border: rgba(236, 233, 225, 0.16);
   --chip-bg: rgba(255, 255, 255, 0.05);
   --chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 8px rgba(0, 0, 0, 0.25);
@@ -1438,9 +1439,8 @@ html[data-theme="dark"] {
     --halo-brightness: brightness(0.96);
     --nav-glass-bg: rgba(52, 50, 46, 0.42);
     --nav-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
-    --nav-pill-bg: rgba(255, 255, 255, 0.11);
+    --nav-lens-fill: #3a3a3c;
     --nav-pill-shadow: 0 1px 5px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-    --nav-pill-shadow-drag: 0 3px 12px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
     --chip-border: rgba(236, 233, 225, 0.16);
     --chip-bg: rgba(255, 255, 255, 0.05);
     --chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 8px rgba(0, 0, 0, 0.25);
@@ -1977,8 +1977,9 @@ html.theme-switching *::after {
 
 /* Mobile navigation (<=800px): the centred horizontal nav pill is replaced
    by a round liquid-glass menu button in the top-left corner, symmetric with
-   the round theme button in the top-right corner, and a vertical frosted
-   dropdown card. Hidden on desktop, which is unchanged. */
+   the round theme button in the top-right corner, and a frosted dropdown.
+   The four links sit in a row so the selection lens can travel sideways
+   without slicing a label. Hidden on desktop, which is unchanged. */
 .mobile-menu-button,
 .mobile-menu {
   display: none;
@@ -2111,6 +2112,10 @@ html.theme-switching *::after {
       visibility 0s linear 0s;
   }
 
+  .mobile-menu .nav-glass-highlight {
+    border-radius: 16px;
+  }
+
   .mobile-menu__list {
     position: relative;
     isolation: isolate;
@@ -2120,43 +2125,19 @@ html.theme-switching *::after {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    touch-action: none;
+    touch-action: pan-x;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
 
-  /* Same liquid-glass selection pill as the desktop nav, sliding vertically. */
-  .mobile-menu__selection {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: -1;
-    border-radius: 16px;
-    pointer-events: none;
-    background: var(--nav-pill-bg);
-    box-shadow: var(--nav-pill-shadow);
-    backdrop-filter: blur(8px) saturate(120%);
-    -webkit-backdrop-filter: blur(8px) saturate(120%);
-    transform: translate3d(var(--pill-x, 0px), var(--pill-y, 0px), 0) scale(var(--pill-scale, 1));
-    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
-  }
-
-  .mobile-menu__list--press,
-  .mobile-menu__list--drag {
-    --pill-scale: 1.04;
-  }
-
-  .mobile-menu__list--drag .mobile-menu__selection {
-    transition: box-shadow 180ms ease;
-    box-shadow: var(--nav-pill-shadow-drag);
-  }
-
-  .mobile-menu a.is-preview {
-    color: var(--text-primary);
+  .mobile-menu__list > li {
+    position: relative;
+    z-index: 1;
   }
 
   .mobile-menu a {
+    position: relative;
     display: flex;
     align-items: center;
     box-sizing: border-box;
@@ -2165,7 +2146,8 @@ html.theme-switching *::after {
     border-radius: 16px;
     font-family: var(--font-curriculum);
     font-size: 17px;
-    font-weight: 500;
+    font-weight: 700;
+    font-synthesis: weight;
     letter-spacing: -0.01em;
     text-decoration: none;
     color: var(--text-secondary);
@@ -2178,7 +2160,7 @@ html.theme-switching *::after {
   }
 
   .mobile-menu a.active {
-    font-weight: 600;
+    font-weight: 700;
     color: var(--text-primary);
   }
 
@@ -2237,12 +2219,7 @@ html[data-theme="dark"] .mobile-menu {
   .mobile-menu,
   .mobile-menu.is-open,
   .mobile-menu-button__icon span,
-  .mobile-menu__selection,
   .mobile-menu a {
     transition: none;
-  }
-
-  .mobile-menu__list {
-    --pill-scale: 1;
   }
 }
