@@ -73,3 +73,14 @@ Unless a glass change requires a small adjustment, keep:
 - Theme-switch behavior: choose light or dark; follow the system when there is no stored choice; clear `yonghaoz-theme` when the choice matches the system; use View Transitions for a 200ms cross-fade when the user switches. Implementation: `src/theme.js`, `public/theme.js`, and `ThemeSwitch` in `src/App.jsx`.
 - Pointer-following highlight: a non-touch pointer moving over the top navigation updates `--glass-x` / `--glass-y` (`updateGlassReflection` in `src/App.jsx`; the highlight is drawn on `.top-nav__glass::before` in `src/App.css`).
 - `prefers-reduced-motion`: page transitions, entrance motion, the menu, the theme cross-fade, and the lens spring all respect reduced motion. Related locations include page transitions in `src/App.jsx`, reduce rules in `src/App.css` and `src/Blog.css`, `src/components/liquid-glass/glass-lens.tsx`, `src/components/liquid-glass/engine.ts`, and `public/theme.js`.
+
+## 7. Standing rules from earlier requests
+
+These standing rules come from requests already made on this project:
+
+- Keep the accepted desktop nav look, including labels cut at the lens edge.
+- Keep the mobile menu vertical.
+- Restore or keep the original nav font unless asked otherwise.
+- Blog Chinese must not shift layout.
+- Do not merge or deploy unless the owner asks.
+- Verify UI changes in the browser in light and dark, desktop and mobile.
