@@ -1,6 +1,6 @@
-# Accepted liquid-glass and Blog language-switch rules
+# Accepted interface rules for navigation, page motion and Blog
 
-This document records the interface rules that are live and accepted on `main` of `YonghaoZhao722/yonghaoz.com` at `3fb746a` (merge of PR #6). Later changes must keep these rules. A small supporting adjustment is allowed only when a glass integration actually requires it.
+The glass and language controls follow the design accepted in PR #6. The sections below also record site-wide interaction and layout decisions. Preserve these behaviors when changing shared components or adding pages.
 
 Repository paths are relative to the repository root.
 
@@ -84,3 +84,42 @@ These standing rules come from requests already made on this project:
 - Blog Chinese must not shift layout.
 - Do not merge or deploy unless the owner asks.
 - Verify UI changes in the browser in light and dark, desktop and mobile.
+
+## 8. Navigation responds independently of page transitions
+
+The lens follows the selected destination immediately. The previous page can still be fading out when the lens moves. Page rendering and the lens animation must never wait for one another.
+
+- On click or keyboard selection, start moving the lens as soon as the destination changes. On drag, follow the pointer and settle directly on the chosen item at release. Never snap back to the previous item while waiting for content.
+- The latest destination wins. Cancel stale transitions on rapid input, including a return to the page still on screen. Back and Forward must keep the lens and final content in sync.
+- In `src/App.jsx`, `useNavigationPage` reads the route independently of the displayed page. Keep the 220 ms fade-out and 220 ms fade-in scoped to the content. Neither duration is a delay for the controls.
+
+## 9. Page entry and perceived loading time
+
+Start rendering the whole page on entry. Stagger only the visual entrance, from top to bottom, with a subtle fade and small upward movement. Scrolling must never be required to load or reveal the next section.
+
+- Apply this to Home, Experience, Blog, Misc and every article, including direct visits. Animate every News row individually. Keep the Blog index's existing stagger.
+- `src/entryMotion.js` schedules entries together at 40 ms intervals. On long articles, stagger only the first eight eligible elements. Keep everything after them immediately visible so readers can jump straight to a later section.
+- With reduced motion enabled, show content immediately and keep selection feedback intact.
+
+## 10. Layout and Blog presentation
+
+- Preserve the tuned Home layout and Experience entry typography. Only the two Experience section headings use the revised heading style. Page fonts must never override navigation labels.
+- In dark mode, school logos have transparent outer backgrounds. Preserve white areas inside the Brown and Southwest Jiaotong University marks.
+- Keep the Blog heading “Blog & technical notes.” and align the language control with the bottom of the header. Show the unpadded post count and update date, e.g. “3 posts · updated Dec 2026”. Omit topic filters and category lists.
+- Keep the row background unchanged on hover. Draw both the top and bottom accent lines from left to right.
+- Use the same centered reading column across posts. In `src/Blog.css`, prose is capped at 720 px and figures can extend to 892 px. Both must fit narrow screens.
+- In English articles, translate Chinese phrases alongside the original examples. Remove identifying details from examples and figures.
+
+## 11. Figure interactions
+
+Use the site's muted palette and keep labels readable in both themes. Indicate interactivity through the controls themselves. Do not make buttons float or bounce when a chart enters the viewport.
+
+- **LoRA** — Show flow along the connectors from left to right on desktop. Hovering a Figure 2 legend item highlights its line. Keep keyboard focus and tap equivalents.
+- **COUPLE** — Give highlighted storage rows enough padding on all sides. Keep “Label agreement on full sections” static on hover. In the index illustration, vary individual point offsets so rotation alone cannot align the clouds.
+- **RSI** — Keep the upper-right quadrant emphasized even when another is selected. Strengthen its emphasis subtly when selected. In the index illustration, use short horizontal strokes to represent text in each quadrant.
+
+## 12. Regression checks for motion changes
+
+1. Click across tabs, drag in both directions and release, then reverse a selection during fade-out. Check that the lens responds before the old content disappears and that only the final destination remains selected.
+2. Open an article directly and jump to the end immediately. Check that the body is visible and no control bounces. Return Home and check the entrance of the second and last News rows.
+3. Repeat on the vertical mobile menu and with reduced motion. Check that changing language or theme preserves the surrounding layout and navigation typography.
