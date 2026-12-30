@@ -5,6 +5,7 @@ import { revealEntries } from './entryMotion'
 import './App.css'
 import Blog from './Blog'
 import { GlassLens } from './components/liquid-glass/glass-lens'
+import { updateGlassReflection } from './glassReflection'
 import { applySiteTheme, useResolvedTheme } from './theme'
 import {
   BLOG_PATH,
@@ -345,13 +346,6 @@ function useNavigationPage() {
   return page === 'post' || page === 'couple-post' || page === 'skyfall-post' ? 'blog' : page
 }
 
-function updateGlassReflection(event) {
-  if (event.pointerType === 'touch') return
-  const rect = event.currentTarget.getBoundingClientRect()
-  event.currentTarget.style.setProperty('--glass-x', `${((event.clientX - rect.left) / rect.width) * 100}%`)
-  event.currentTarget.style.setProperty('--glass-y', `${((event.clientY - rect.top) / rect.height) * 100}%`)
-}
-
 const subscribeToClient = () => () => {}
 const clientSnapshot = () => true
 const serverSnapshot = () => false
@@ -364,7 +358,11 @@ function ThemeSwitch() {
   }
 
   return (
-    <div className="theme-switch">
+    <div
+      className="theme-switch"
+      onPointerEnter={updateGlassReflection}
+      onPointerMove={updateGlassReflection}
+    >
       <div
         className="theme-switch__items"
         role="radiogroup"
@@ -378,7 +376,7 @@ function ThemeSwitch() {
           applySiteTheme(theme === 'dark' ? 'light' : 'dark')
         }}
       >
-        <GlassLens value={theme} orientation="horizontal" />
+        <GlassLens value={theme} orientation="horizontal" restingGlass />
         <button
           type="button"
           role="radio"
@@ -435,12 +433,16 @@ function ThemeSwitch() {
   )
 }
 
+// The nav already tracks the pointer in CSS. Keep the outer glass from re-rendering on every move.
+const fixedGlassPosition = { x: 0, y: 0 }
+
 function NavigationGlass({ children }) {
   const isClient = useSyncExternalStore(subscribeToClient, clientSnapshot, serverSnapshot)
   // The glass library reads browser APIs while rendering; keep the static nav usable.
   if (!isClient) return <div className="top-nav__glass" style={{ padding: '6px' }}>{children}</div>
   return (
     <LiquidGlass displacementScale={36} blurAmount={0.1} saturation={118}
+      globalMousePos={fixedGlassPosition} mouseOffset={fixedGlassPosition}
       aberrationIntensity={0.45} elasticity={0} cornerRadius={999} padding="6px"
       overLight className="top-nav__glass">
       {children}
@@ -483,7 +485,7 @@ function TopNavigation() {
           }}
         >
           {/* GlassLens reads the host from its canvas parent, so it stays the first child. */}
-          <GlassLens key={theme} value={currentPage} orientation="horizontal" />
+          <GlassLens key={theme} value={currentPage} orientation="horizontal" restingGlass />
           {topNavItems.map((item) => {
             const selected = currentPage === item.page
             return (

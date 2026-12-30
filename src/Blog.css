@@ -70,8 +70,11 @@ main.blog.blog--wide {
 }
 
 .lang-toggle {
+  --sw-pad: 4px;
+  --spot-width: 46px;
+  --rim-width: 82px;
   display: inline-flex;
-  padding: 4px;
+  padding: var(--sw-pad);
   border-radius: 999px;
   background: var(--nav-glass-bg);
   box-shadow: var(--nav-glass-shadow);
@@ -85,14 +88,9 @@ main.blog.blog--wide {
 
 .lang-toggle__items {
   position: relative;
-  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 
 .lang-toggle__option {
@@ -123,7 +121,9 @@ main.blog.blog--wide {
 }
 
 .lang-toggle--compact {
-  padding: 3px;
+  --sw-pad: 3px;
+  --spot-width: 38px;
+  --rim-width: 68px;
 }
 
 .lang-toggle--compact .lang-toggle__option {

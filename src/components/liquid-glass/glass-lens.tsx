@@ -167,11 +167,13 @@ export type GlassLensProps = {
   /** Drag axis. Omit to follow `aria-orientation` / `data-orientation` on the container, or the options' layout. */
   orientation?: 'horizontal' | 'vertical'
   disabled?: boolean
+  /** Keep the clear lens behind the selected label between interactions. */
+  restingGlass?: boolean
   /** Which glass (see glass-surface.tsx). With `frosted` and `hybrid` the track is a GlassLayer of that surface; the `frosted` lens bends as GlassTabBar's does, the `hybrid` one is the kit's own clear lens. Default: the nearest GlassSurfaceProvider's, else `liquid`. */
   surface?: GlassSurface
 }
 
-export function GlassLens({ value, orientation, disabled = false, surface: ownSurface }: GlassLensProps) {
+export function GlassLens({ value, orientation, disabled = false, restingGlass = false, surface: ownSurface }: GlassLensProps) {
   const glass = useGlassSurface(ownSurface)
   /** The track is glass of its own (a GlassLayer): the lens bends it and the page behind it. */
   const overGlass = glass !== 'liquid'
@@ -243,12 +245,14 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
       mr.x = b.r ?? Math.min(b.w, b.h) / 2
       mx.v = my.v = mw.v = mh.v = mr.v = 0
     }
-    const options = () =>
-      [...root.querySelectorAll<HTMLElement>('[role="radio"], [role="tab"]')].map((el) => {
-        const a = root.getBoundingClientRect()
+    const options = () => {
+      const a = root.getBoundingClientRect()
+      return [...root.querySelectorAll<HTMLElement>('[role="radio"], [role="tab"]')].map((el) => {
         const b = el.getBoundingClientRect()
         return { el, x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width, h: b.height }
       })
+    }
+    let dragOptions: ReturnType<typeof options> | undefined
     const isColumn = (list: ReturnType<typeof options>) =>
       list.length >= 2 &&
       Math.min(...list.map((o) => o.x + o.w / 2)) > Math.max(...list.map((o) => o.x - o.w / 2)) &&
@@ -307,6 +311,7 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
     }
     let wasTraveling = false
     let isOpen = false
+    let paintedOpen = false
     const start = () => {
       if (active || !target) return
       place(target)
@@ -374,7 +379,7 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
         let goal: Box = target
         const dragging = dragX !== null || dragY !== null
         if (dragging) {
-          const all = options()
+          const all = restingGlass ? (dragOptions ??= options()) : options()
           const px = dragX ?? mx.x
           const py = dragY ?? my.x
           const near = nearest(px, py, all)
@@ -389,17 +394,19 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
         // The lens stays clear until it is within 6 % of an option's size along its axis from its target.
         const traveling = !dragging && Math.hypot(mx.x - goal.x, my.x - goal.y) > (vertical ? target.h : target.w) * 0.06
         // A lens that arrives by itself is lit softly as it lands (the engine's rule, above GLOW).
-        if (wasTraveling && !traveling && !pressed && !apart && !leaving) engine.light(view, { brief: true })
+        if (!restingGlass && wasTraveling && !traveling && !pressed && !apart && !leaving) engine.light(view, { brief: true })
         wasTraveling = traveling
         // Glass apart from the selection stays clear, on its way out too.
-        const open = pressed || traveling || apart
+        const expanding = pressed || traveling || apart
+        const e = stepSpring(press, expanding ? 1 : 0, SPRINGS.press, dt)
+        // Keep refracting the labels through the return stroke, until magnification is negligible.
+        const open = restingGlass ? press.x > 0.03 : expanding
         if (open !== isOpen) {
           isOpen = open
           view.dirty = true
         }
         if (!open || leaving) delete root.dataset.glassTraveling
         else if ('glassMoving' in root.dataset) root.dataset.glassTraveling = ''
-        const e = stepSpring(press, open ? 1 : 0, SPRINGS.press, dt)
         const g = stepSpring(bud, leaving ? 0 : 1, SPRINGS.press, dt)
         if (leaving && bud.x < 0.02) {
           stop()
@@ -411,15 +418,15 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
         if (!moving && !pressed && !apart && !engine.lit(view)) stop()
         return moving
       },
-      lens: () => {
-        if (!active || !target) return null
+      lens: (refresh) => {
+        if (!target || (!active && !restingGlass)) return null
         // Glass that appears apart from the selection grows out of the press, whole and already
         // clear: the open lens, scaled about its centre.
         const s = clamp(bud.x, 0, 1.15)
         if (s < 0.02) return null
         const p = clamp(press.x, -0.12, 1.15)
         const pc = clamp(press.x)
-        const frost = 1 - pc
+        const frost = restingGlass ? 0 : 1 - pc
         const padX = 16
         // Room for the larger of the lens and its target: it may travel between sizes.
         const tall = Math.max(target.h, mh.x)
@@ -429,15 +436,19 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
         // The optics follow the lens's own height, so they scale as it changes size.
         const unit = (mh.x / OPTION_UNITS) * s
         const swell = 1 + TRAVEL_H * p
-        const hx = (mw.x / 2) * (1 + TRAVEL_W * p) * s
         const hy = (mh.x / 2) * swell * s
+        const circle = target.r === null && target.w === target.h
+        const hx = circle ? hy : (mw.x / 2) * (1 + TRAVEL_W * p) * s
         const bevel = lerp(OPTION_UNITS * 0.42, 62 * OPTICS, pc)
         const pill = target.r === null
         // The highlight's corners, growing with the glass; a pill stays a pill.
         const radius = pill ? 999 : Math.min(mr.x * swell * s, hx, hy)
-        const paint = (back: CanvasRenderingContext2D, front: CanvasRenderingContext2D | null) => {
+        const paint = (back: CanvasRenderingContext2D, front: CanvasRenderingContext2D, kept?: boolean) => {
+          // Reuse the texture while the lens moves over unchanged labels or icons.
+          if (restingGlass && !overGlass && kept && !refresh && paintedOpen === isOpen) return false
+          paintedOpen = isOpen
           back.translate(padX, padTop)
-          front?.translate(padX, padTop)
+          if (frosted) front.translate(padX, padTop)
           if (overGlass) {
             const pillShape = new Path2D()
             pillShape.roundRect(mx.x - hx, my.x - hy, 2 * hx, 2 * hy, radius)
@@ -466,7 +477,7 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
           shadow: 0.12 * lerp(0.55, 1, pc),
           shadowSoftness: 34 * OPTICS * lerp(0.6, 1, pc),
           shadowOffset: 22 * OPTICS * lerp(0.5, 1, pc),
-          strength: pc,
+          strength: restingGlass ? lerp(0.68, 1, pc) : pc,
           color,
           surface,
           edgeClear: 0,
@@ -476,7 +487,8 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
             tab: frosted ? { lift: Math.max(pc, 1e-4), size: Math.max(0, p), zoom: 1 + 0.16 * Math.max(0, p), dark: root.dataset.glassTone === 'dark', px: (2 * hy) / 78 } : undefined,
             // The clear lens bends the labels with the track, as it does over a plain one, and over glass it is clear from the start: no label rides on top of it.
             // The frosted lens bends them by themselves: it magnifies them, and not the track. It reads them about its own middle.
-            paint: frosted ? (back, front) => paint(back, front) : (back) => paint(back, null),
+            front: frosted ? undefined : false,
+            paint,
             refract: lerp(6, 37, pc) * OPTICS * lerp(0.06, 1, pc),
             magnify: 0.12 * pc,
             dispersion: 0.12 * pc,
@@ -506,6 +518,7 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
       },
       // The flat highlight hides only once the lens has drawn its first frame.
       drawn: () => {
+        if (restingGlass) root.toggleAttribute('data-glass-rendered', true)
         if (!active || 'glassMoving' in root.dataset) return
         root.dataset.glassMoving = ''
         if (isOpen && !leaving) root.dataset.glassTraveling = ''
@@ -517,6 +530,7 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
         finger = -1
         dragX = dragY = null
         stop()
+        delete root.dataset.glassRendered
       },
     }
 
@@ -565,6 +579,11 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
       if (!slide || byKey || !next || !old || !view.visible || reduced.matches) {
         target = next
         if (active && !pressed) stop()
+        if (restingGlass) {
+          if (next) place(next)
+          else delete root.dataset.glassRendered
+          again()
+        }
         return
       }
       if (active) {
@@ -624,6 +643,7 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
         } else apart = false // Dragged back over the selected option, the glass settles on it like any dragged lens.
       }
       dragX = dragY = null
+      dragOptions = undefined
       engine.wake()
     }
     const onDown = (e: PointerEvent) => {
@@ -688,10 +708,12 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
     addEventListener('scroll', onScroll, { passive: true, capture: true })
     const io = new IntersectionObserver(([entry]) => {
       view.visible = entry.isIntersecting
+      if (restingGlass && view.visible) again()
       look()
     })
     io.observe(root)
     const ro = new ResizeObserver(() => {
+      dragOptions = undefined
       looked = ''
       look()
       syncOrientation()
@@ -699,7 +721,6 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
     })
     ro.observe(root)
     engine.add(view)
-    // (At rest the lens is not drawn, and says so itself: a press on another tab may come at any time.)
     engine.prepare(frosted ? ['tab', 'lit'] : [])
 
     return () => {
@@ -722,10 +743,11 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
       fade?.cancel()
       root.style.touchAction = touchAction
       syncRef.current = null
+      delete root.dataset.glassRendered
       delete root.dataset.glassMoving
       delete root.dataset.glassTraveling
     }
-  }, [disabled, orientation, glass])
+  }, [disabled, orientation, glass, restingGlass])
 
   useEffect(() => {
     syncRef.current?.(true)

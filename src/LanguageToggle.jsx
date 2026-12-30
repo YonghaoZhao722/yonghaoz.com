@@ -1,4 +1,5 @@
 import { GlassLens } from './components/liquid-glass/glass-lens'
+import { updateGlassReflection } from './glassReflection'
 import { useResolvedTheme } from './theme'
 
 const LANGUAGE_OPTIONS = [
@@ -11,7 +12,11 @@ export default function LanguageToggle({ lang, setLang, compact = false, classNa
   const zh = lang === 'zh'
 
   return (
-    <div className={`lang-toggle${compact ? ' lang-toggle--compact' : ''}${className ? ` ${className}` : ''}`}>
+    <div
+      className={`lang-toggle${compact ? ' lang-toggle--compact' : ''}${className ? ` ${className}` : ''}`}
+      onPointerEnter={updateGlassReflection}
+      onPointerMove={updateGlassReflection}
+    >
       <div
         className="lang-toggle__items"
         role="radiogroup"
@@ -25,7 +30,7 @@ export default function LanguageToggle({ lang, setLang, compact = false, classNa
           setLang(zh ? 'en' : 'zh')
         }}
       >
-        <GlassLens key={theme} value={lang} orientation="horizontal" />
+        <GlassLens key={theme} value={lang} orientation="horizontal" restingGlass />
         {LANGUAGE_OPTIONS.map((option) => {
           const selected = lang === option.value
           return (

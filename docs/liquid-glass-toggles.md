@@ -17,7 +17,7 @@ Current implementation:
 - Lens component: `GlassLens` in `src/components/liquid-glass/glass-lens.tsx`. The engine and companion files live in `src/components/liquid-glass/` (`engine.ts`, `dom-snapshot.ts`, `glass-layer.tsx`, `glass-surface.tsx`, `glass-adapt.ts`). Keep the upstream engine and its constants.
 - Desktop navigation: `TopNavigation` in `src/App.jsx`. `GlassLens` must be the first child of `[data-glass-host]`, with `orientation="horizontal"`. The outer capsule still comes from `NavigationGlass` (`liquid-glass-react`).
 - Mobile menu: `MobileMenu` in `src/App.jsx`. `GlassLens` mounts when the menu is open, with `orientation="vertical"`. Layout is in `src/App.css` under `@media (max-width: 800px)`: `.mobile-menu__list` uses `flex-direction: column`.
-- Resting selection: `.nav-glass-highlight` in `src/App.css`. The lens color comes from `--nav-lens-fill` (light `#ffffff`, dark `#3a3a3c`).
+- Desktop navigation, the theme switch and the Blog language toggle use `restingGlass` to keep the WebGL lens behind the selected label or icon at rest. Press and release use the same spring in opposite directions. The CSS highlight serves as a fallback until the first frame renders. The mobile menu keeps its original highlight.
 - Without WebGL2, or when reduced motion is on, the highlight jumps to the target item (`glass-lens.tsx`, `engine.ts`).
 
 ## 2. Navigation label font and weight
@@ -50,7 +50,7 @@ The top-right light / dark toggle uses the same lens motion as the top navigatio
 
 Current implementation:
 
-- `ThemeSwitch` in `src/App.jsx`: `GlassLens value={theme} orientation="horizontal"`.
+- `ThemeSwitch` in `src/App.jsx` uses `GlassLens` with `restingGlass`. Each button has a square box, and its circular lens uses the same radius on both axes throughout the press and release.
 - Styles: `.theme-switch`, `.theme-switch__items`, and `.theme-switch__option` in `src/App.css`. This control sits outside `.top-nav` so the nav transform does not trap `position: fixed`.
 - Theme read/write: `applySiteTheme` / `useResolvedTheme` in `src/theme.js`; first paint and system following in `public/theme.js`.
 
@@ -71,7 +71,7 @@ Unless a glass change requires a small adjustment, keep:
 
 - Routes: path routing, via `currentPage` in `src/routes.js`. Home is `/`; Experience is `/experience` (legacy `#/experience`, `#education`, and `#experience` redirect there); Blog is `/blog`; Misc is `/misc`; articles are `/blog/automation-moves-at-the-speed-of-verification`, `/blog/couple-implementation-notes`, and `/blog/bilingual-skyfall-stt-and-lora` (also the old path `/blog/bilingual-lora`). Matching hash URLs such as `#/blog/...` redirect to the path URL. Article pages still highlight Blog in the navigation.
 - Theme-switch behavior: choose light or dark; follow the system when there is no stored choice; clear `yonghaoz-theme` when the choice matches the system; use View Transitions for a 200ms cross-fade when the user switches. Implementation: `src/theme.js`, `public/theme.js`, and `ThemeSwitch` in `src/App.jsx`.
-- Pointer-following highlight: a non-touch pointer moving over the top navigation updates `--glass-x` / `--glass-y` (`updateGlassReflection` in `src/App.jsx`; the highlight is drawn on `.top-nav__glass::before` in `src/App.css`).
+- The top navigation, theme switch and Blog language toggle use `updateGlassReflection` in `src/glassReflection.js` to track non-touch pointers. Their `::after` highlights in `src/App.css` sit below the labels.
 - `prefers-reduced-motion`: page transitions, entrance motion, the menu, the theme cross-fade, and the lens spring all respect reduced motion. Related locations include page transitions in `src/App.jsx`, reduce rules in `src/App.css` and `src/Blog.css`, `src/components/liquid-glass/glass-lens.tsx`, `src/components/liquid-glass/engine.ts`, and `public/theme.js`.
 
 ## 7. Standing rules from earlier requests
