@@ -10,28 +10,30 @@ When the selected item moves or is dragged, the lens is clear refracting glass: 
 
 Desktop appearance is the accepted current look, including labels being cut where the lens edge crosses them. Do not change that look, and do not try to stop the slicing.
 
-The mobile menu stays vertical: items stack in a column, keep the original item size and spacing, and the lens travels vertically. Do not turn it into a horizontal bar.
+The mobile menu expands into a centred 302 × 42px capsule that only shrinks if the viewport cannot fit it with 12px margins. Below 608px it replaces the top-left button. From 608px through 800px the menu icon turns into a close icon on a stationary 40px circular plate. Only the active link has a lens once the menu opens. The theme switch hides until the menu closes. Tapping either empty end of the header dismisses the menu on click, keeping the same touch from activating a revealed button.
+
+Scrolling 24px back towards the top opens the mobile menu. Scrolling down 24px closes an automatically opened menu. A menu opened with the button stays open while scrolling.
 
 Current implementation:
 
 - Lens component: `GlassLens` in `src/components/liquid-glass/glass-lens.tsx`. The engine and companion files live in `src/components/liquid-glass/` (`engine.ts`, `dom-snapshot.ts`, `glass-layer.tsx`, `glass-surface.tsx`, `glass-adapt.ts`). Keep the upstream engine and its constants.
-- Desktop navigation: `TopNavigation` in `src/App.jsx`. `GlassLens` must be the first child of `[data-glass-host]`, with `orientation="horizontal"`. The outer capsule still comes from `NavigationGlass` (`liquid-glass-react`).
-- Mobile menu: `MobileMenu` in `src/App.jsx`. `GlassLens` mounts when the menu is open, with `orientation="vertical"`. Layout is in `src/App.css` under `@media (max-width: 800px)`: `.mobile-menu__list` uses `flex-direction: column`.
-- Desktop navigation, the theme switch and the Blog language toggle use `restingGlass` to keep the WebGL lens behind the selected label or icon at rest. Press and release use the same spring in opposite directions. The CSS highlight serves as a fallback until the first frame renders. The mobile menu keeps its original highlight.
+- Desktop navigation: `TopNavigation` in `src/App.jsx`. `GlassLens` must be the first child of `[data-glass-host]`, with `orientation="horizontal"`.
+- Desktop and mobile navigation, the menu button, the theme switch and both sizes of language toggle use `src/components/FloatingGlass.jsx`. Its stationary `GlassLayer` refracts the outer 18% of the height (up to 8px). The clear centre uses a translucent tint behind the labels without blurring the page. The static paper and profile pages use a CSS tint for their theme switch.
+- The trigger and the four links share one `GlassLens` in `.mobile-menu`. The lens moves between the trigger's 32px circle and the active link in 300ms. The leading edge reaches peak speed around 80ms. A slower spring pulls the trailing edge along, so the lens continues stretching as the front slows down. The track opens ahead of the lens and closes behind it. The labels fade over the lens so they remain sharp.
+- The mobile track paints the shared tint on two fixed-size halves. They move at different speeds and meet at the centre. The rim and shadow move with them throughout the transition. The lens canvas only extends as far as the last tab plus shadow padding.
+- Desktop and mobile navigation, the theme switch and the Blog language toggle use `restingGlass` to keep the WebGL lens behind the selected label or icon at rest. Press and release use the same spring in opposite directions. The CSS highlight serves as a fallback until the first frame renders.
 - Without WebGL2, or when reduced motion is on, the highlight jumps to the target item (`glass-lens.tsx`, `engine.ts`).
 
 ## 2. Navigation label font and weight
 
 Navigation labels use the original `var(--font-curriculum)`.
 
-- Desktop: weight 400. The active item changes color only; weight stays 400.
-- Mobile menu: weight 500; the active item is 600.
+- Desktop and mobile use 14px labels at weight 400. The active item changes color only.
 
 Current implementation:
 
 - `--font-curriculum`: `:root` in `src/App.css`.
-- Desktop: `.top-nav a` (`font-family: var(--font-curriculum)`, `font-weight: 400`); `.top-nav a.active` sets `color` only.
-- Mobile: `.mobile-menu a` is 500; `.mobile-menu a.active` is 600.
+- `.top-nav a` and `.mobile-menu a` share a single typography rule.
 
 ## 3. Blog EN / 中文 toggles
 
@@ -50,7 +52,7 @@ The top-right light / dark toggle uses the same lens motion as the top navigatio
 
 Current implementation:
 
-- `ThemeSwitch` in `src/App.jsx` uses `GlassLens` with `restingGlass`. Each button has a square box, and its circular lens uses the same radius on both axes throughout the press and release.
+- `ThemeSwitch` in `src/App.jsx` uses `GlassLens` with `restingGlass`. Each 40px hit area surrounds a 32px circular lens, matching the mobile menu button. The lens uses the same radius on both axes throughout the press and release.
 - Styles: `.theme-switch`, `.theme-switch__items`, and `.theme-switch__option` in `src/App.css`. This control sits outside `.top-nav` so the nav transform does not trap `position: fixed`.
 - Theme read/write: `applySiteTheme` / `useResolvedTheme` in `src/theme.js`; first paint and system following in `public/theme.js`.
 
@@ -71,7 +73,7 @@ Unless a glass change requires a small adjustment, keep:
 
 - Routes: path routing, via `currentPage` in `src/routes.js`. Home is `/`; Experience is `/experience` (legacy `#/experience`, `#education`, and `#experience` redirect there); Blog is `/blog`; Misc is `/misc`; articles are `/blog/automation-moves-at-the-speed-of-verification`, `/blog/couple-implementation-notes`, and `/blog/bilingual-skyfall-stt-and-lora` (also the old path `/blog/bilingual-lora`). Matching hash URLs such as `#/blog/...` redirect to the path URL. Article pages still highlight Blog in the navigation.
 - Theme-switch behavior: choose light or dark; follow the system when there is no stored choice; clear `yonghaoz-theme` when the choice matches the system; use View Transitions for a 200ms cross-fade when the user switches. Implementation: `src/theme.js`, `public/theme.js`, and `ThemeSwitch` in `src/App.jsx`.
-- The top navigation, theme switch and Blog language toggle use `updateGlassReflection` in `src/glassReflection.js` to track non-touch pointers. Their `::after` highlights in `src/App.css` sit below the labels.
+- Desktop and mobile navigation, the theme switch and the Blog language toggle use `updateGlassReflection` in `src/glassReflection.js` to track non-touch pointers. Their `::after` highlights in `src/App.css` sit below the labels.
 - `prefers-reduced-motion`: page transitions, entrance motion, the menu, the theme cross-fade, and the lens spring all respect reduced motion. Related locations include page transitions in `src/App.jsx`, reduce rules in `src/App.css` and `src/Blog.css`, `src/components/liquid-glass/glass-lens.tsx`, `src/components/liquid-glass/engine.ts`, and `public/theme.js`.
 
 ## 7. Standing rules from earlier requests
@@ -79,7 +81,6 @@ Unless a glass change requires a small adjustment, keep:
 These standing rules come from requests already made on this project:
 
 - Keep the accepted desktop nav look, including labels cut at the lens edge.
-- Keep the mobile menu vertical.
 - Restore or keep the original nav font unless asked otherwise.
 - Blog Chinese must not shift layout.
 - Do not merge or deploy unless the owner asks.
@@ -122,4 +123,4 @@ Use the site's muted palette and keep labels readable in both themes. Indicate i
 
 1. Click across tabs, drag in both directions and release, then reverse a selection during fade-out. Check that the lens responds before the old content disappears and that only the final destination remains selected.
 2. Open an article directly and jump to the end immediately. Check that the body is visible and no control bounces. Return Home and check the entrance of the second and last News rows.
-3. Repeat on the vertical mobile menu and with reduced motion. Check that changing language or theme preserves the surrounding layout and navigation typography.
+3. Repeat on the horizontal mobile menu and with reduced motion. Check that changing language or theme preserves the surrounding layout and navigation typography.

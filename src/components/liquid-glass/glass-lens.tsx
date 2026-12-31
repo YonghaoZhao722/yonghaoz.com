@@ -189,6 +189,10 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
     const engine = disabled ? null : getGlassEngine()
     if (!canvas || !root || !ctx || !engine) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const origin = root.querySelector('[data-glass-origin]')
+    const menu = origin && root.querySelector('[role="tablist"]')
+    let menuBounds: DOMRect | undefined
+    let transfer: { from: Box; start: number } | null = null
 
     let target: Box | null = null
     let active = false
@@ -289,6 +293,7 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
       return best
     }
     const stop = () => {
+      transfer = null
       active = false
       isOpen = false
       press.x = press.v = 0
@@ -376,6 +381,37 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
           stop()
           return false
         }
+        if (transfer) {
+          // Ramp into the spring so the acceleration is visible even on a short trip.
+          // Sample by elapsed time, independent of the frame rate.
+          // Start with the CSS track, catching up if the first frame was late.
+          const now = performance.now()
+          transfer.start = Math.min(transfer.start, now)
+          const { from, start } = transfer
+          const duration = 0.3
+          const t = clamp((now - start) / (duration * 1000))
+          const ramp = Math.sqrt(t)
+          const elapsed = duration * t * ramp
+          const head = { x: 0, v: 0 }
+          const tail = { x: 0, v: 0 }
+          stepSpring(head, 1, { omega: 34, zeta: 0.82 }, elapsed)
+          stepSpring(tail, 1, { omega: 20, zeta: 0.86 }, elapsed)
+          // Keep the leading edge on its original path. The rear catches up
+          // independently, even when the display misses the fastest frames.
+          const dx = target.x - from.x
+          const lag = clamp(head.x - tail.x)
+          const stretch = Math.min(220, Math.abs(dx) * 0.8) * lag
+          const settle = Math.sin(Math.PI * clamp((t - 0.44) / 0.48)) ** 2
+          place({
+            x: lerp(from.x, target.x, head.x) - Math.sign(dx) * stretch / 2,
+            y: lerp(from.y, target.y, head.x),
+            w: lerp(from.w, target.w, head.x) + stretch - 3 * settle,
+            h: lerp(from.h, target.h, head.x) - 12 * lag + 2 * settle,
+            r: null,
+          })
+          if (t === 1) stop()
+          return true
+        }
         let goal: Box = target
         const dragging = dragX !== null || dragY !== null
         if (dragging) {
@@ -397,7 +433,8 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
         if (!restingGlass && wasTraveling && !traveling && !pressed && !apart && !leaving) engine.light(view, { brief: true })
         wasTraveling = traveling
         // Glass apart from the selection stays clear, on its way out too.
-        const expanding = pressed || traveling || apart
+        // Keep the lens behind fading menu labels on the way to and from the trigger.
+        const expanding = pressed || (traveling && !origin) || apart
         const e = stepSpring(press, expanding ? 1 : 0, SPRINGS.press, dt)
         // Keep refracting the labels through the return stroke, until magnification is negligible.
         const open = restingGlass ? press.x > 0.03 : expanding
@@ -429,15 +466,17 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
         const frost = restingGlass ? 0 : 1 - pc
         const padX = 16
         // Room for the larger of the lens and its target: it may travel between sizes.
-        const tall = Math.max(target.h, mh.x)
+        const tall = origin ? 36 : Math.max(target.h, mh.x)
         const padTop = Math.round(tall * 0.3 + 6)
         const padBottom = Math.round(tall * 1.1 + 8)
-        const box = root.getBoundingClientRect()
+        const box = menuBounds ?? root.getBoundingClientRect()
+        const width = (menuBounds ? Math.ceil(menuBounds.width) : root.offsetWidth) + 2 * padX
+        const height = (menuBounds?.height ?? root.offsetHeight) + padTop + padBottom
         // The optics follow the lens's own height, so they scale as it changes size.
         const unit = (mh.x / OPTION_UNITS) * s
         const swell = 1 + TRAVEL_H * p
         const hy = (mh.x / 2) * swell * s
-        const circle = target.r === null && target.w === target.h
+        const circle = target.r === null && target.w === target.h && Math.abs(mw.x - mh.x) < 0.5
         const hx = circle ? hy : (mw.x / 2) * (1 + TRAVEL_W * p) * s
         const bevel = lerp(OPTION_UNITS * 0.42, 62 * OPTICS, pc)
         const pill = target.r === null
@@ -445,7 +484,7 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
         const radius = pill ? 999 : Math.min(mr.x * swell * s, hx, hy)
         const paint = (back: CanvasRenderingContext2D, front: CanvasRenderingContext2D, kept?: boolean) => {
           // Reuse the texture while the lens moves over unchanged labels or icons.
-          if (restingGlass && !overGlass && kept && !refresh && paintedOpen === isOpen) return false
+          if (!overGlass && kept && !refresh && paintedOpen === isOpen) return false
           paintedOpen = isOpen
           back.translate(padX, padTop)
           if (frosted) front.translate(padX, padTop)
@@ -461,8 +500,8 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
         return {
           left: -padX,
           top: -padTop,
-          width: root.offsetWidth + 2 * padX,
-          height: root.offsetHeight + padTop + padBottom,
+          width,
+          height,
           unit,
           cx: padX + mx.x,
           cy: padTop + my.x,
@@ -488,13 +527,15 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
             // The clear lens bends the labels with the track, as it does over a plain one, and over glass it is clear from the start: no label rides on top of it.
             // The frosted lens bends them by themselves: it magnifies them, and not the track. It reads them about its own middle.
             front: frosted ? undefined : false,
+            // During menu transfer the labels stay in the DOM above the glass.
+            supersampleLabels: !overGlass && (!menu || isOpen),
             paint,
             refract: lerp(6, 37, pc) * OPTICS * lerp(0.06, 1, pc),
             magnify: 0.12 * pc,
             dispersion: 0.12 * pc,
             // (Over a track of glass the pill is painted under the lens as it clears, so the lens itself has no flat colour to clear from.)
-            blurCenter: 0.35 * pc,
-            blurEdge: 2.2 * pc,
+            blurCenter: overGlass ? 0.35 * pc : 0,
+            blurEdge: overGlass ? 2.2 * pc : 0,
             frost: overGlass ? 0 : frost,
           },
           cursorLight: true,
@@ -503,7 +544,7 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
           reflection: {
             height: tall,
             paint: (around, reach) => {
-              drawAround(around, document.body, { left: box.left - padX, top: box.top - padTop, width: root.offsetWidth + 2 * padX, height: root.offsetHeight + padTop + padBottom }, reach, {
+              drawAround(around, document.body, { left: box.left - padX, top: box.top - padTop, width, height }, reach, {
                 skip: (el) => el === canvas || el.hasAttribute('data-glass-skip'),
                 onStale: () => {
                   view.dirty = true
@@ -541,6 +582,11 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
       const a = root.getBoundingClientRect()
       const b = el.getBoundingClientRect()
       if (b.width < 2 || b.height < 2) return null
+      // The fixed header spans the viewport, but the lens stops at the last tab.
+      // Reuse its measured path during the animation instead of reading layout per frame.
+      if (menu) {
+        menuBounds = new DOMRect(a.left, a.top, menu.getBoundingClientRect().right - a.left, a.height)
+      }
       const c = engine.resolveColor(getComputedStyle(hl).backgroundColor)
       color = [c[0], c[1], c[2]]
       const s = engine.resolveColor(surfaceColorOf(root.parentElement))
@@ -552,9 +598,11 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
       // The corners the highlight shows: its own, or its option's when the option clips it.
       let r = cornerOf(hl, b.width, b.height)
       if (st.overflowX !== 'visible' || st.overflowY !== 'visible') r = Math.max(r, cornerOf(el, b.width, b.height))
-      const w = b.width
-      const h = b.height
-      return { x: b.left - a.left + w / 2, y: b.top - a.top + h / 2, w, h, r: r >= Math.min(w, h) / 2 - 0.5 ? null : r }
+      // The vertical menu scales during entry. Measure in the canvas's unscaled coordinates.
+      const scale = orientation === 'vertical' ? root.offsetWidth / a.width : 1
+      const w = b.width * scale
+      const h = b.height * scale
+      return { x: (b.left - a.left) * scale + w / 2, y: (b.top - a.top) * scale + h / 2, w, h, r: r >= Math.min(w, h) / 2 - 0.5 ? null : r }
     }
     const sync = (slide: boolean) => {
       const keepColor = selectedColor
@@ -576,7 +624,7 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
         fade?.cancel()
         fade = null
       }
-      if (!slide || byKey || !next || !old || !view.visible || reduced.matches) {
+      if (!slide || (byKey && !origin) || !next || !old || !view.visible || reduced.matches) {
         target = next
         if (active && !pressed) stop()
         if (restingGlass) {
@@ -594,6 +642,15 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
         page.stale = true
       }
       start()
+      if (origin) {
+        // Start from the rendered shape, including a held press or a reversed opening.
+        const h = mh.x * (1 + TRAVEL_H * press.x)
+        const w = mw.x === mh.x ? h : mw.x * (1 + TRAVEL_W * press.x)
+        transfer = { from: { x: mx.x, y: my.x, w, h, r: null }, start: performance.now() + 1000 / 60 }
+        press.x = press.v = 0
+        isOpen = false
+        delete root.dataset.glassTraveling
+      }
       target = next
       engine.wake()
     }
@@ -608,7 +665,7 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
     const localX = (e: PointerEvent) => e.clientX - root.getBoundingClientRect().left
     const localY = (e: PointerEvent) => e.clientY - root.getBoundingClientRect().top
     const onMove = (e: PointerEvent) => {
-      if (e.pointerId !== finger) return
+      if (e.pointerId !== finger || origin?.getAttribute('aria-expanded') === 'false') return
       const x = localX(e)
       const y = localY(e)
       const threshold = downOnOther ? OTHER_DRAG_THRESHOLD : 4
@@ -649,8 +706,9 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
     const onDown = (e: PointerEvent) => {
       byKey = false
       if (e.button !== 0 || finger !== -1 || reduced.matches || !target || !view.visible) return
-      const option = e.target instanceof Element ? e.target.closest('[role="radio"], [role="tab"]') : null
+      const option = e.target instanceof Element ? e.target.closest('[data-glass-origin][aria-expanded="false"], [role="radio"], [role="tab"]') : null
       if (!option) return
+      transfer = null
       clearTimeout(holdTimer)
       clearTimeout(graceTimer)
       // A new press ends glass that was on its way out.
@@ -717,9 +775,10 @@ export function GlassLens({ value, orientation, disabled = false, restingGlass =
       looked = ''
       look()
       syncOrientation()
-      if (!active) sync(false)
+      if (!active || (origin && !pressed)) sync(false)
     })
-    ro.observe(root)
+    // A centred menu's padding changes on resize even when the tabs keep their width.
+    ro.observe(root, { box: origin ? 'border-box' : 'content-box' })
     engine.add(view)
     engine.prepare(frosted ? ['tab', 'lit'] : [])
 

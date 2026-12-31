@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "katex": "0.19.0",
-    "liquid-glass-react": "^1.1.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

@@ -1,3 +1,4 @@
+import FloatingGlass from './components/FloatingGlass'
 import { GlassLens } from './components/liquid-glass/glass-lens'
 import { updateGlassReflection } from './glassReflection'
 import { useResolvedTheme } from './theme'
@@ -17,6 +18,7 @@ export default function LanguageToggle({ lang, setLang, compact = false, classNa
       onPointerEnter={updateGlassReflection}
       onPointerMove={updateGlassReflection}
     >
+      <FloatingGlass />
       <div
         className="lang-toggle__items"
         role="radiogroup"

@@ -178,6 +178,8 @@ export type GlassLens = {
     paint: (back: CanvasRenderingContext2D, front: CanvasRenderingContext2D, kept?: boolean) => void | boolean | 'back' | 'same'
     /** `false`: a painter that asks for `kept` has no front layer either. */
     front?: false
+    /** Rasterize small labels at twice the output resolution before refraction. */
+    supersampleLabels?: boolean
     refract: number
     magnify: number
     dispersion: number
@@ -4147,12 +4149,13 @@ function createEngine(): GlassEngine | null {
       if (!fresh) {
         // The page's picture, smaller where the frost never reads it at full size (BACK_SKIP),
         // and fitted to its canvas, so that it covers the glass's canvas exactly as before.
-        const bw = skip ? Math.max(2, Math.ceil(devW / 2 ** skip)) : devW
-        const bh = skip ? Math.max(2, Math.ceil(devH / 2 ** skip)) : devH
+        const scale = r.supersampleLabels ? 2 : 1 / 2 ** skip
+        const bw = Math.max(2, Math.ceil(devW * scale))
+        const bh = Math.max(2, Math.ceil(devH * scale))
         const l = layersFor(bw, bh, fronted ? devW : 0, fronted ? devH : 0, `${devW}x${devH}`)
         l.back.ctx!.setTransform(1, 0, 0, 1, 0, 0)
         l.back.ctx!.clearRect(0, 0, bw, bh)
-        if (skip) l.back.ctx!.setTransform(bw / m.width, 0, 0, bh / m.height, 0, 0)
+        if (scale !== 1) l.back.ctx!.setTransform(bw / m.width, 0, 0, bh / m.height, 0, 0)
         else l.back.ctx!.setTransform(dpr, 0, 0, dpr, 0, 0)
         if (fronted && l.front) {
           l.front.ctx!.setTransform(1, 0, 0, 1, 0, 0)

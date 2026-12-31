@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
-import LiquidGlass from 'liquid-glass-react'
 import { revealEntries } from './entryMotion'
 import './App.css'
 import Blog from './Blog'
+import FloatingGlass from './components/FloatingGlass'
 import { GlassLens } from './components/liquid-glass/glass-lens'
 import { updateGlassReflection } from './glassReflection'
 import { applySiteTheme, useResolvedTheme } from './theme'
@@ -346,10 +346,6 @@ function useNavigationPage() {
   return page === 'post' || page === 'couple-post' || page === 'skyfall-post' ? 'blog' : page
 }
 
-const subscribeToClient = () => () => {}
-const clientSnapshot = () => true
-const serverSnapshot = () => false
-
 function ThemeSwitch() {
   const theme = useResolvedTheme()
 
@@ -363,6 +359,7 @@ function ThemeSwitch() {
       onPointerEnter={updateGlassReflection}
       onPointerMove={updateGlassReflection}
     >
+      <FloatingGlass />
       <div
         className="theme-switch__items"
         role="radiogroup"
@@ -433,23 +430,6 @@ function ThemeSwitch() {
   )
 }
 
-// The nav already tracks the pointer in CSS. Keep the outer glass from re-rendering on every move.
-const fixedGlassPosition = { x: 0, y: 0 }
-
-function NavigationGlass({ children }) {
-  const isClient = useSyncExternalStore(subscribeToClient, clientSnapshot, serverSnapshot)
-  // The glass library reads browser APIs while rendering; keep the static nav usable.
-  if (!isClient) return <div className="top-nav__glass" style={{ padding: '6px' }}>{children}</div>
-  return (
-    <LiquidGlass displacementScale={36} blurAmount={0.1} saturation={118}
-      globalMousePos={fixedGlassPosition} mouseOffset={fixedGlassPosition}
-      aberrationIntensity={0.45} elasticity={0} cornerRadius={999} padding="6px"
-      overLight className="top-nav__glass">
-      {children}
-    </LiquidGlass>
-  )
-}
-
 function TopNavigation() {
   const currentPage = useNavigationPage()
   const listRef = useRef(null)
@@ -466,7 +446,8 @@ function TopNavigation() {
       onPointerEnter={updateGlassReflection}
       onPointerMove={updateGlassReflection}
     >
-      <NavigationGlass>
+      <FloatingGlass />
+      <div className="top-nav__glass">
         <ul
           ref={listRef}
           className="top-nav__items"
@@ -510,107 +491,166 @@ function TopNavigation() {
             )
           })}
         </ul>
-      </NavigationGlass>
+      </div>
     </nav>
   )
 }
 
-function MobileMenu() {
+function clampedScrollY() {
+  if (typeof window === 'undefined') return 0
+  const bottom = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  return Math.max(0, Math.min(window.scrollY, bottom))
+}
+
+function MobileMenu({ pageTransitionRef }) {
   const currentPage = useNavigationPage()
-  const [open, setOpen] = useState(false)
+  const [mode, setMode] = useState('closed')
+  const open = mode !== 'closed'
   const theme = useResolvedTheme()
   const buttonRef = useRef(null)
   const menuRef = useRef(null)
+  const scrollRef = useRef({ anchor: 0, returning: false })
+
+  const closeMenu = useCallback(() => {
+    scrollRef.current.anchor = clampedScrollY()
+    scrollRef.current.returning = false
+    setMode('closed')
+  }, [])
+
+  useEffect(() => {
+    const mobile = window.matchMedia('(max-width: 800px)')
+    scrollRef.current.anchor = clampedScrollY()
+    scrollRef.current.returning = false
+    const onScroll = () => {
+      if (!mobile.matches || pageTransitionRef?.current) return
+      // Ignore rubber-band scrolling and small changes of direction.
+      const y = clampedScrollY()
+      if (menuRef.current?.hasAttribute('data-glass-moving')) {
+        scrollRef.current.anchor = y
+        return
+      }
+      const state = scrollRef.current
+      state.anchor = state.returning ? Math.min(state.anchor, y) : Math.max(state.anchor, y)
+      if (Math.abs(y - state.anchor) < 24) return
+      state.anchor = y
+      state.returning = !state.returning
+      const next = state.returning ? 'auto' : 'closed'
+      setMode(current => current === 'manual' ? current : next)
+    }
+    const onNavigate = () => {
+      // A route change scrolls the new page to the top after the fade.
+      scrollRef.current.anchor = 0
+      scrollRef.current.returning = false
+      setMode('closed')
+    }
+    const onViewportChange = () => {
+      scrollRef.current.anchor = clampedScrollY()
+      scrollRef.current.returning = false
+      setMode('closed')
+    }
+    const unsubscribe = subscribeToNavigation(onNavigate)
+    mobile.addEventListener('change', onViewportChange)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      unsubscribe()
+      mobile.removeEventListener('change', onViewportChange)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [pageTransitionRef])
 
   useEffect(() => {
     if (!open) return undefined
-    const close = () => setOpen(false)
-    const onPointerDown = (event) => {
-      if (buttonRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return
-      close()
+    // Touch browsers can retarget the click if we reveal the controls on pointerdown.
+    const onOutsideClick = (event) => {
+      if (menuRef.current?.contains(event.target)) return
+      closeMenu()
     }
     const onKeyDown = (event) => {
       if (event.key !== 'Escape') return
-      close()
+      closeMenu()
       buttonRef.current?.focus()
     }
-    const desktop = window.matchMedia('(min-width: 801px)')
-    const onDesktop = (event) => { if (event.matches) close() }
-    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('click', onOutsideClick, true)
     document.addEventListener('keydown', onKeyDown)
-    const unsubscribe = subscribeToNavigation(close)
-    desktop.addEventListener('change', onDesktop)
     return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('click', onOutsideClick, true)
       document.removeEventListener('keydown', onKeyDown)
-      unsubscribe()
-      desktop.removeEventListener('change', onDesktop)
     }
-  }, [open])
+  }, [open, closeMenu])
 
   function navigate(item) {
     navigateTo(item.href)
   }
 
   return (
-    <>
+    <nav
+      ref={menuRef}
+      className={`mobile-menu${open ? ' is-open' : ''}`}
+      aria-label="Primary navigation"
+      data-glass-host=""
+      onDragStart={(event) => event.preventDefault()}
+    >
+      <GlassLens key={theme} value={open ? currentPage : 'trigger'} orientation="horizontal" restingGlass />
+      <span className="mobile-menu__track" aria-hidden="true" onClick={closeMenu} />
+      <FloatingGlass className="mobile-menu__glass" />
+      <FloatingGlass className="mobile-menu__plate" />
       <button
         ref={buttonRef}
         type="button"
-        className={`mobile-menu-button${open ? ' is-open' : ''}`}
+        className="mobile-menu-button"
         aria-label={open ? 'Close menu' : 'Open menu'}
         aria-expanded={open}
         aria-controls="mobile-menu"
-        onClick={() => setOpen((value) => !value)}
+        data-glass-origin=""
+        onPointerEnter={updateGlassReflection}
+        onPointerMove={updateGlassReflection}
+        onClick={() => {
+          if (open) closeMenu()
+          else setMode('manual')
+        }}
       >
-        <span className="mobile-menu-button__icon" aria-hidden="true">
-          <span />
-          <span />
+        <span className="mobile-menu-button__lens" aria-hidden="true">
+          {!open && <span data-glass-highlight="" className="nav-glass-highlight" />}
+          <span className="mobile-menu-button__line" />
+          <span className="mobile-menu-button__line" />
         </span>
       </button>
-      <nav
-        ref={menuRef}
+      <ul
         id="mobile-menu"
-        className={`mobile-menu${open ? ' is-open' : ''}`}
+        className="mobile-menu__list"
+        role="tablist"
+        aria-orientation="horizontal"
         aria-label="Primary navigation"
+        onPointerEnter={updateGlassReflection}
+        onPointerMove={updateGlassReflection}
         inert={!open}
       >
-        <ul
-          className="mobile-menu__list"
-          role="tablist"
-          aria-orientation="vertical"
-          aria-label="Primary navigation"
-          data-glass-host=""
-          onDragStart={(event) => event.preventDefault()}
-        >
-          {open && <GlassLens key={theme} value={currentPage} orientation="vertical" />}
-          {topNavItems.map((item) => {
-            const selected = currentPage === item.page
-            return (
-              <li key={item.label}>
-                <a
-                  href={item.href}
-                  draggable="false"
-                  role="tab"
-                  aria-selected={selected}
-                  className={selected ? 'active' : undefined}
-                  aria-current={selected ? 'page' : undefined}
-                  onClick={(event) => {
-                    setOpen(false)
-                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-                    event.preventDefault()
-                    navigate(item)
-                  }}
-                >
-                  {selected && <span aria-hidden="true" data-glass-highlight="" className="nav-glass-highlight" />}
-                  <span className="nav-glass-label">{item.label}</span>
-                </a>
-              </li>
-            )
-          })}
-        </ul>
-      </nav>
-    </>
+        {topNavItems.map((item) => {
+          const selected = currentPage === item.page
+          return (
+            <li key={item.label} className="mobile-menu__item">
+              <a
+                href={item.href}
+                draggable="false"
+                role="tab"
+                aria-selected={selected}
+                className={selected ? 'active' : undefined}
+                aria-current={selected ? 'page' : undefined}
+                onClick={(event) => {
+                  closeMenu()
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+                  event.preventDefault()
+                  navigate(item)
+                }}
+              >
+                {open && selected && <span aria-hidden="true" data-glass-highlight="" className="nav-glass-highlight" />}
+                <span className="nav-glass-label">{item.label}</span>
+              </a>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
   )
 }
 
@@ -1122,6 +1162,7 @@ function ContactItem({ item }) {
 function App() {
   const [page, setPage] = useState(currentPage)
   const contentRef = useRef(null)
+  const pageTransitionRef = useRef(false)
   const isExperiencePage = page === 'experience'
   const isMiscPage = page === 'misc'
 
@@ -1149,8 +1190,12 @@ function App() {
       const content = contentRef.current
       const { opacity, transform } = getComputedStyle(content)
       animation?.cancel()
-      if (nextPage === current) return
+      if (nextPage === current) {
+        pageTransitionRef.current = false
+        return
+      }
 
+      pageTransitionRef.current = true
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       if (!reducedMotion) {
         animation = content.animate([{ opacity, transform }, { opacity: 0, transform }], {
@@ -1169,6 +1214,7 @@ function App() {
       current = nextPage
       applyPageMeta()
       window.scrollTo({ top: 0, behavior: 'instant' })
+      pageTransitionRef.current = false
       animation?.cancel()
       if (reducedMotion) {
         animation = undefined
@@ -1194,16 +1240,16 @@ function App() {
     return () => {
       unsubscribe()
       animation?.cancel()
+      pageTransitionRef.current = false
     }
   }, [])
 
   return (
     <>
       <div className="noise-overlay" />
-      <div className="top-nav-halo" aria-hidden="true" />
       <ThemeSwitch />
 
-      <MobileMenu />
+      <MobileMenu pageTransitionRef={pageTransitionRef} />
 
       <div className="site-shell">
         <TopNavigation />

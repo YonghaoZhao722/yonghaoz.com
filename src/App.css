@@ -34,8 +34,6 @@
   --figure-surface: #ffffff;
 
   /* Liquid-glass surfaces (nav pill, contact chips, publication buttons). */
-  --halo-bg: rgba(247, 247, 244, 0.04);
-  --halo-brightness: brightness(1.04);
   --nav-glass-bg: rgba(247, 247, 244, 0.28);
   --nav-glass-shadow: 0 4px 20px rgba(35, 34, 28, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.65);
   --nav-lens-fill: #ffffff;
@@ -136,22 +134,6 @@ body {
   padding: 100px 40px 80px;
 }
 
-.top-nav-halo {
-  position: fixed;
-  top: 41px;
-  left: 50%;
-  z-index: 99;
-  width: min(900px, calc(100% - 8px));
-  height: 168px;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  background: var(--halo-bg);
-  backdrop-filter: blur(30px) saturate(170%) var(--halo-brightness);
-  -webkit-backdrop-filter: blur(30px) saturate(170%) var(--halo-brightness);
-  mask-image: radial-gradient(ellipse farthest-side, #000 0%, rgba(0, 0, 0, 0.92) 24%, rgba(0, 0, 0, 0.58) 52%, rgba(0, 0, 0, 0.22) 76%, transparent 96%);
-  -webkit-mask-image: radial-gradient(ellipse farthest-side, #000 0%, rgba(0, 0, 0, 0.92) 24%, rgba(0, 0, 0, 0.58) 52%, rgba(0, 0, 0, 0.22) 76%, transparent 96%);
-}
-
 .top-nav {
   position: fixed;
   top: 16px;
@@ -162,36 +144,46 @@ body {
   max-width: calc(100% - 32px);
 }
 
-.top-nav > div:not(.top-nav__glass),
-.top-nav > span {
-  position: absolute !important;
-  top: 0 !important;
-  left: 0 !important;
-  transform: none !important;
-  pointer-events: none;
+.top-nav__glass {
+  padding: 6px;
+  line-height: 1;
 }
 
-.top-nav__glass {
-  position: relative !important;
-  top: auto !important;
-  left: auto !important;
-  transform: none !important;
-  /* The lens samples the new background as soon as the theme changes. */
-  transition-property: box-shadow !important;
-  border-radius: 999px;
+/* Tint the page without blurring it. Keep the tint off the moving lens's host. */
+.floating-glass,
+.mobile-menu__track::before,
+.mobile-menu__track::after {
   background: var(--nav-glass-bg);
+  /* Reduce contrast behind the labels while leaving the edges clear. */
+  --centre: color-mix(in srgb, var(--bg-color) 80%, transparent);
+  background-image: linear-gradient(transparent 6%, var(--centre) 28% 72%, transparent 94%);
   box-shadow: var(--nav-glass-shadow);
 }
 
-.top-nav__glass .glass {
-  display: flex !important;
-  box-shadow: none !important;
-  overflow: visible !important;
+.floating-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  container-type: size;
 }
 
-.top-nav__glass .glass__warp {
-  opacity: 0.22;
+/* The end caps meet the straight edges at half the control height. */
+.floating-glass__rim {
+  --cap: 50cqh;
+  --edge: min(8px, 18cqh);
+  --end: transparent calc(var(--cap) - var(--edge)), black calc(var(--cap) - 2px);
+  --rim-mask:
+    radial-gradient(circle at right, var(--end)) left / var(--cap) 100% no-repeat,
+    linear-gradient(black 2px, transparent var(--edge) calc(100% - var(--edge)), black calc(100% - 2px)) center / calc(100% - 100cqh) 100% no-repeat,
+    radial-gradient(circle at left, var(--end)) right / var(--cap) 100% no-repeat;
+  position: absolute;
+  inset: 0;
   border-radius: inherit;
+  overflow: hidden;
+  opacity: .6;
+  -webkit-mask: var(--rim-mask);
+  mask: var(--rim-mask);
 }
 
 .top-nav ul {
@@ -216,10 +208,25 @@ body {
 .nav-glass-label {
   position: relative;
   z-index: 20;
+  text-shadow: 0 0 1px var(--bg-color), 0 0 2px var(--bg-color), 0 0 4px var(--bg-color);
+}
+
+:is(.top-nav, .mobile-menu, .lang-toggle) .nav-glass-label {
+  color: color-mix(in srgb, currentColor 70%, var(--text-primary));
+}
+
+.theme-switch__icon,
+.mobile-menu-button__line {
+  filter: drop-shadow(0 0 1px var(--bg-color));
 }
 
 [data-glass-host] > canvas {
   z-index: 0;
+}
+
+/* Allow some of the backdrop through the resting selection as well. */
+[data-glass-rendered]:not([data-glass-traveling]) > canvas {
+  opacity: .8;
 }
 
 [data-glass-host][data-glass-traveling] > canvas {
@@ -241,6 +248,7 @@ body {
 }
 
 .top-nav__items,
+.mobile-menu,
 .lang-toggle__items,
 .theme-switch__items {
   --nav-lens-fill: transparent;
@@ -257,7 +265,8 @@ body {
   z-index: 1;
 }
 
-.top-nav a {
+.top-nav a,
+.mobile-menu a {
   position: relative;
   font-family: var(--font-curriculum);
   color: var(--text-secondary);
@@ -272,7 +281,9 @@ body {
 }
 
 .top-nav a:hover,
-.top-nav a.active {
+.top-nav a.active,
+.mobile-menu a:hover,
+.mobile-menu a.active {
   color: var(--text-primary);
 }
 
@@ -999,6 +1010,8 @@ p {
 .pub-button::before,
 .email-link::before,
 .contact-icon-link::before,
+.mobile-menu-button::after,
+.mobile-menu__list::after,
 .top-nav__items::after,
 .lang-toggle__items::after,
 .theme-switch__items::after {
@@ -1013,6 +1026,8 @@ p {
 }
 
 /* Cover the glass padding, below the labels and the traveling lens. */
+.mobile-menu-button::after,
+.mobile-menu__list::after,
 .top-nav__items::after,
 .lang-toggle__items::after,
 .theme-switch__items::after {
@@ -1030,6 +1045,8 @@ p {
   .email-link:hover::before,
   .contact-icon-link:hover::before,
   .top-nav:hover .top-nav__items::after,
+  .mobile-menu:not(.is-open, [data-glass-moving]) .mobile-menu-button:hover::after,
+  .mobile-menu.is-open .mobile-menu__list:hover::after,
   .lang-toggle:hover .lang-toggle__items::after,
   .theme-switch:hover .theme-switch__items::after {
     opacity: 1;
@@ -1041,6 +1058,8 @@ p {
   .email-link::before,
   .contact-icon-link::before,
   .top-nav__items::after,
+  .mobile-menu-button::after,
+  .mobile-menu__list::after,
   .lang-toggle__items::after,
   .theme-switch__items::after {
     transition: none;
@@ -1405,8 +1424,6 @@ html[data-theme="dark"] {
   --featured-color: #ec8a84;
   --figure-surface: #ffffff;
 
-  --halo-bg: rgba(28, 27, 25, 0.04);
-  --halo-brightness: brightness(0.96);
   --nav-glass-bg: rgba(52, 50, 46, 0.42);
   --nav-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
   --nav-lens-fill: #3a3a3c;
@@ -1461,8 +1478,6 @@ html[data-theme="dark"] {
     --featured-color: #ec8a84;
     --figure-surface: #ffffff;
 
-    --halo-bg: rgba(28, 27, 25, 0.04);
-    --halo-brightness: brightness(0.96);
     --nav-glass-bg: rgba(52, 50, 46, 0.42);
     --nav-glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
     --nav-lens-fill: #3a3a3c;
@@ -1509,11 +1524,11 @@ html[data-theme="dark"] {
    outside .top-nav because the nav's transform would trap position: fixed.
    Uses the same GlassLens liquid-glass optics and spring motion as .top-nav. */
 .theme-switch {
-  --sw-w: 70px;
-  --sw-h: 38px;
+  --sw-w: 80px;
+  --sw-h: 40px;
   --sw-pad: 4px;
   position: fixed;
-  top: 19px;
+  top: 17px;
   right: max(24px, env(safe-area-inset-right));
   z-index: 101;
   box-sizing: border-box;
@@ -1521,10 +1536,6 @@ html[data-theme="dark"] {
   height: var(--sw-h);
   padding: var(--sw-pad);
   border-radius: 999px;
-  background: var(--nav-glass-bg);
-  box-shadow: var(--nav-glass-shadow);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 
 .theme-switch__items {
@@ -1555,6 +1566,13 @@ html[data-theme="dark"] {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Extend each circular lens to a full 40px hit area. */
+.theme-switch__option::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--sw-pad));
+}
+
 .theme-switch__option:hover,
 .theme-switch__option.active {
   color: var(--text-primary);
@@ -1573,9 +1591,14 @@ html[data-theme="dark"] {
 
 .theme-switch__icon {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: 19px;
+  height: 19px;
   pointer-events: none;
+}
+
+.theme-switch__icon--moon {
+  width: 22px;
+  height: 22px;
 }
 
 @media (max-width: 600px) {
@@ -1777,10 +1800,6 @@ html.theme-switching *::after {
     right: max(16px, env(safe-area-inset-right));
   }
 
-  .top-nav .glass {
-    padding: 3px;
-  }
-
   .top-nav ul {
     gap: 0;
   }
@@ -1814,58 +1833,49 @@ html.theme-switching *::after {
   }
 }
 
-/* Mobile navigation (<=800px): the centred horizontal nav pill is replaced
-   by a round liquid-glass menu button in the top-left corner, symmetric with
-   the round theme button in the top-right corner, and a frosted dropdown.
-   The four links sit in a row so the selection lens can travel sideways
-   without slicing a label. Hidden on desktop, which is unchanged. */
+/* Animate the two insets without changing the layout box. */
+@property --nav-start {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --nav-end {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Narrow screens use an expanding glass capsule in place of the centred nav pill. */
 .mobile-menu-button,
 .mobile-menu {
   display: none;
 }
 
 @media (max-width: 800px) {
-  .top-nav,
-  .top-nav-halo {
+  .top-nav {
     display: none;
   }
 
-  .theme-switch {
-    --sw-w: 72px;
-    --sw-h: 40px;
-    --sw-pad: 4px;
-    top: 16px;
-    right: max(24px, env(safe-area-inset-right));
-  }
-
-  .theme-switch__icon {
-    width: 16px;
-    height: 16px;
-  }
-
   .mobile-menu-button {
-    position: fixed;
-    top: 16px;
-    left: max(24px, env(safe-area-inset-left));
-    z-index: 102;
-    box-sizing: border-box;
+    --sw-pad: 0px;
+    --spot-width: 32px;
+    --rim-width: 56px;
+    position: absolute;
+    top: 1px;
+    left: var(--trigger-left);
+    z-index: 1;
     width: 40px;
     height: 40px;
     padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    place-items: center;
     border-radius: 50%;
-    border: 1px solid var(--chip-border);
-    background: var(--nav-glass-bg);
-    box-shadow:
-      0 4px 20px rgba(35, 34, 28, 0.08),
-      inset 0 1px 0 rgba(255, 255, 255, 0.7),
-      inset 0 -1px 1px rgba(35, 34, 28, 0.05);
+    border: 0;
+    background: transparent;
     color: var(--text-primary);
+    pointer-events: auto;
     cursor: pointer;
-    backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -1874,131 +1884,197 @@ html.theme-switching *::after {
     outline-offset: 3px;
   }
 
-  .mobile-menu-button__icon {
+  .mobile-menu-button__lens {
     position: relative;
-    display: block;
-    width: 18px;
-    height: 18px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
   }
 
-  .mobile-menu-button__icon span {
+  .mobile-menu-button__line {
     position: absolute;
-    left: 1px;
-    right: 1px;
-    top: 50%;
+    width: 16px;
     height: 1.6px;
-    margin-top: -0.8px;
-    border-radius: 2px;
+    border-radius: 1px;
     background: currentColor;
-    transition: transform 260ms cubic-bezier(0.2, 0, 0, 1);
-  }
-
-  .mobile-menu-button__icon span:first-child {
     transform: translateY(-3.5px);
   }
 
-  .mobile-menu-button__icon span:last-child {
+  .mobile-menu-button__line:last-child {
     transform: translateY(3.5px);
   }
 
-  .mobile-menu-button.is-open .mobile-menu-button__icon span:first-child {
-    transform: rotate(45deg);
+  .theme-switch {
+    transition: opacity 90ms ease 150ms, visibility 0s 150ms;
   }
 
-  .mobile-menu-button.is-open .mobile-menu-button__icon span:last-child {
-    transform: rotate(-45deg);
+  .theme-switch:has(+ .mobile-menu.is-open) {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition-delay: 0s, 90ms;
   }
 
   .mobile-menu {
+    --trigger-left: max(24px, env(safe-area-inset-left));
+    --sw-pad: 6px;
+    --menu-edge: max(12px, 50% - 151px, env(safe-area-inset-left), env(safe-area-inset-right));
     position: fixed;
-    top: 67px;
-    left: max(24px, env(safe-area-inset-left));
+    top: 16px;
+    inset-inline: 0;
     z-index: 102;
-    box-sizing: border-box;
     display: block;
-    width: max-content;
-    min-width: 152px;
-    padding: 8px;
-    border-radius: 24px;
-    background: rgba(250, 250, 248, 0.8);
-    box-shadow:
-      0 12px 40px rgba(35, 34, 28, 0.12),
-      0 2px 8px rgba(35, 34, 28, 0.06),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.7),
-      inset 0 1px 0 rgba(255, 255, 255, 0.85);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    transform-origin: top left;
-    opacity: 0;
-    transform: translateY(-6px) scale(0.97);
-    visibility: hidden;
+    padding-block: var(--sw-pad);
     pointer-events: none;
-    transition:
-      opacity 200ms cubic-bezier(0.2, 0, 0, 1),
-      transform 240ms cubic-bezier(0.2, 0, 0, 1),
-      visibility 0s linear 240ms;
   }
 
-  .mobile-menu.is-open {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    visibility: visible;
+  /* The track supplies the circular base until it leaves the trigger. */
+  .mobile-menu__plate {
+    z-index: -1;
+    inset: 1px auto auto var(--trigger-left);
+    width: 40px;
+    height: 40px;
+    transition: background-color 70ms ease 150ms, box-shadow 70ms ease 150ms;
+  }
+
+  .mobile-menu:not(.is-open) .mobile-menu__plate {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* Move two fixed-size halves and clip them where they meet. Each end
+     keeps its round rim and shadow throughout the original staggered slide. */
+  .mobile-menu__track {
+    --lead: 175ms cubic-bezier(.2, 0, .1, 1.03);
+    --trail: 300ms cubic-bezier(.52, 0, .26, 1);
+    --nav-start: var(--trigger-left);
+    --nav-end: calc(100% - var(--trigger-left) - 40px);
+    --half: calc((100% - var(--nav-start) - var(--nav-end)) / 2);
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    transform: scaleY(calc(40 / 42));
+    transition: --nav-start var(--lead), --nav-end var(--trail), transform 240ms ease;
+  }
+
+  .mobile-menu.is-open .mobile-menu__track {
+    --lead: 220ms cubic-bezier(.25, 0, .12, 1.04);
+    --nav-start: var(--menu-edge);
+    --nav-end: var(--menu-edge);
+    /* The full-width track catches taps beside the tabs, above the hidden controls. */
     pointer-events: auto;
-    transition:
-      opacity 200ms cubic-bezier(0.2, 0, 0, 1),
-      transform 240ms cubic-bezier(0.2, 0, 0, 1),
-      visibility 0s linear 0s;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transform: scaleY(1);
+    transition: --nav-start var(--trail), --nav-end var(--lead), transform 240ms ease;
   }
 
-  .mobile-menu .nav-glass-highlight {
-    border-radius: 16px;
+  /* The animated track already supplies the fill and shadow. */
+  .mobile-menu__glass {
+    inset-inline: var(--menu-edge);
+    z-index: -1;
+    background: transparent;
+    box-shadow: none;
+    display: none;
+  }
+
+  .mobile-menu.is-open .mobile-menu__glass {
+    display: block;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mobile-menu.is-open .mobile-menu__glass {
+      animation: nav-rim-in 100ms ease 200ms backwards;
+    }
+  }
+
+  @keyframes nav-rim-in {
+    from { opacity: 0; }
+  }
+
+  .mobile-menu__track::before,
+  .mobile-menu__track::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    transition: box-shadow 105ms ease;
+  }
+
+  .mobile-menu__track::before {
+    transform: translateX(var(--nav-start));
+    clip-path: inset(-36px calc(100% - var(--half)) -36px -36px);
+  }
+
+  .mobile-menu__track::after {
+    transform: translateX(calc(-1 * var(--nav-end)));
+    clip-path: inset(-36px -36px -36px calc(100% - var(--half)));
+  }
+
+  .mobile-menu.is-open .mobile-menu__track::before,
+  .mobile-menu.is-open .mobile-menu__track::after {
+    box-shadow: var(--nav-glass-shadow),
+      inset 0 0 0 1px rgba(255, 255, 255, .5),
+      inset 0 2px 0 rgba(255, 255, 255, .3);
+    transition: box-shadow 150ms ease 70ms;
   }
 
   .mobile-menu__list {
     position: relative;
-    isolation: isolate;
     list-style: none;
-    margin: 0;
-    padding: 0;
     display: flex;
-    flex-direction: column;
+    margin-inline: var(--menu-edge);
+    padding-inline: var(--sw-pad);
     gap: 2px;
-    touch-action: pan-x;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
+    visibility: hidden;
+    transition: visibility 0s 80ms;
   }
 
-  .mobile-menu__list > li {
+  .mobile-menu.is-open .mobile-menu__list {
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  .mobile-menu.is-open .mobile-menu__list a {
+    pointer-events: auto;
+  }
+
+  .mobile-menu__list::after {
+    inset-inline: 0;
+  }
+
+  .mobile-menu__item {
+    flex: 1 0 auto;
     position: relative;
     z-index: 1;
+    opacity: 0;
+    transition: opacity 65ms ease;
+  }
+
+  .mobile-menu.is-open .mobile-menu__item {
+    opacity: 1;
+    transition: opacity 100ms ease 65ms;
+  }
+
+  .mobile-menu.is-open .mobile-menu__item:nth-child(2) {
+    transition-delay: 85ms;
+  }
+
+  .mobile-menu.is-open .mobile-menu__item:nth-child(3) {
+    transition-delay: 105ms;
+  }
+
+  .mobile-menu.is-open .mobile-menu__item:nth-child(4) {
+    transition-delay: 125ms;
   }
 
   .mobile-menu a {
-    position: relative;
-    display: flex;
-    align-items: center;
-    box-sizing: border-box;
-    min-height: 46px;
-    padding: 0 16px;
-    border-radius: 16px;
-    font-family: var(--font-curriculum);
-    font-size: 17px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    text-decoration: none;
-    color: var(--text-secondary);
+    display: block;
+    text-align: center;
+    line-height: 1;
+    padding-inline: 0;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.2s ease, color 0.2s ease;
-  }
-
-  .mobile-menu a:hover {
-    color: var(--text-primary);
-  }
-
-  .mobile-menu a.active {
-    font-weight: 600;
-    color: var(--text-primary);
   }
 
   .mobile-menu a:focus-visible {
@@ -2007,55 +2083,73 @@ html.theme-switching *::after {
   }
 }
 
+/* Keep the separate close button only when the centred track has room. */
+@media (608px <= width <= 800px) {
+  .mobile-menu.is-open .mobile-menu__plate {
+    transition-delay: 45ms;
+  }
+
+  .mobile-menu-button__line {
+    transition: transform 180ms ease-in-out 20ms;
+  }
+
+  .mobile-menu.is-open .mobile-menu-button__line {
+    transform: rotate(45deg);
+  }
+
+  .mobile-menu.is-open .mobile-menu-button__line:last-child {
+    transform: rotate(-45deg);
+  }
+}
+
+@media (width < 608px) {
+  .mobile-menu__plate,
+  .mobile-menu-button__lens {
+    transition: opacity 70ms ease 200ms;
+  }
+
+  .mobile-menu.is-open .mobile-menu-button {
+    pointer-events: none;
+    outline: none;
+  }
+
+  .mobile-menu.is-open .mobile-menu__plate,
+  .mobile-menu.is-open .mobile-menu-button__lens {
+    opacity: 0;
+    transition-delay: 0s;
+  }
+
+  .mobile-menu.is-open:has(.mobile-menu-button:focus-visible) .mobile-menu__list {
+    border-radius: 999px;
+    outline: 2px solid var(--text-secondary);
+    outline-offset: 6px;
+  }
+}
+
 @media (max-width: 360px) {
   .theme-switch {
     right: max(16px, env(safe-area-inset-right));
   }
 
-  .mobile-menu-button,
   .mobile-menu {
-    left: max(16px, env(safe-area-inset-left));
-  }
-}
-
-html[data-theme="dark"] .mobile-menu-button {
-  box-shadow:
-    0 4px 20px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.25);
-}
-
-html[data-theme="dark"] .mobile-menu {
-  background: rgba(40, 38, 35, 0.82);
-  box-shadow:
-    0 12px 40px rgba(0, 0, 0, 0.45),
-    0 2px 8px rgba(0, 0, 0, 0.3),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .mobile-menu-button {
-    box-shadow:
-      0 4px 20px rgba(0, 0, 0, 0.35),
-      inset 0 1px 0 rgba(255, 255, 255, 0.12),
-      inset 0 -1px 1px rgba(0, 0, 0, 0.25);
-  }
-
-  html:not([data-theme="light"]) .mobile-menu {
-    background: rgba(40, 38, 35, 0.82);
-    box-shadow:
-      0 12px 40px rgba(0, 0, 0, 0.45),
-      0 2px 8px rgba(0, 0, 0, 0.3),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    --trigger-left: max(16px, env(safe-area-inset-left));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mobile-menu,
-  .mobile-menu.is-open,
-  .mobile-menu-button__icon span,
+  .theme-switch,
+  .mobile-menu__plate,
+  .mobile-menu-button__lens,
+  .mobile-menu-button__line,
+  .mobile-menu__list,
+  .mobile-menu__track,
+  .mobile-menu.is-open .mobile-menu__track,
+  .mobile-menu__track::before,
+  .mobile-menu__track::after,
+  .mobile-menu.is-open .mobile-menu__track::before,
+  .mobile-menu.is-open .mobile-menu__track::after,
+  .mobile-menu.is-open .mobile-menu__item,
+  .mobile-menu__item,
   .mobile-menu a {
     transition: none;
   }
