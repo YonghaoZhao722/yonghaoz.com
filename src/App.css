@@ -1906,14 +1906,14 @@ html.theme-switching *::after {
   }
 
   .theme-switch {
-    transition: opacity 90ms ease 150ms, visibility 0s 150ms;
+    transition: opacity 220ms ease-in-out 80ms, visibility 0s 80ms;
   }
 
   .theme-switch:has(+ .mobile-menu.is-open) {
     opacity: 0;
     pointer-events: none;
     visibility: hidden;
-    transition-delay: 0s, 90ms;
+    transition-delay: 0s, 220ms;
   }
 
   .mobile-menu {
